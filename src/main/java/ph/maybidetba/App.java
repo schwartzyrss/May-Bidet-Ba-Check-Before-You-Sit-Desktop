@@ -38,7 +38,10 @@ public class App extends Application {
         MainShellController shellController = loader.getController();
 
         Scene scene = new Scene(root, 1280, 820);
-        scene.getStylesheets().add(getClass().getResource("/css/light.css").toExternalForm());
+        scene.getStylesheets().addAll(
+                getClass().getResource("/css/light.css").toExternalForm(),
+                getClass().getResource("/css/base.css").toExternalForm()
+        );
         shellController.init(context, scene, staleCount, seedDemo);
 
         primaryStage.setTitle("May Bidet Ba? : Check Before You Sit Desktop");

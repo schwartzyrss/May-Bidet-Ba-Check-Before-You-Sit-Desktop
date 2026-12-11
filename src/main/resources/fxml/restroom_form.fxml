@@ -17,7 +17,7 @@
 
 <ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="ph.maybidetba.controller.RestroomFormController"
-            fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;">
+            fitToWidth="true" styleClass="scroll-pane">
     <VBox spacing="16.0">
         <HBox spacing="16.0">
             <!-- Venue Section -->
@@ -64,7 +64,7 @@
 
                     <HBox spacing="10.0" alignment="CENTER_LEFT">
                         <Button text="Check Duplicate Venue" styleClass="btn-secondary" onAction="#handleCheckDuplicate"/>
-                        <Label fx:id="duplicateWarningLabel" text="" wrapText="true" style="-fx-font-weight: bold;"/>
+                        <Label fx:id="duplicateWarningLabel" text="" wrapText="true" styleClass="text-bold"/>
                     </HBox>
                 </VBox>
             </VBox>
@@ -73,8 +73,10 @@
             <VBox styleClass="card" prefWidth="300.0" spacing="10.0">
                 <Label text="Local Photo Attachment" styleClass="card-title"/>
                 <Separator/>
-                <ImageView fx:id="photoPreview" fitWidth="260.0" fitHeight="160.0" preserveRatio="true"/>
-                <Label fx:id="photoPathLabel" text="No photo attached" wrapText="true" style="-fx-text-fill: #64748B; -fx-font-size: 11px;"/>
+                <VBox styleClass="photo-frame">
+                    <ImageView fx:id="photoPreview" fitWidth="250.0" fitHeight="150.0" preserveRatio="true"/>
+                </VBox>
+                <Label fx:id="photoPathLabel" text="No photo attached" wrapText="true" styleClass="text-muted"/>
                 <HBox spacing="8.0">
                     <Button text="Attach Photo..." styleClass="btn-secondary" onAction="#handleAttachPhoto"/>
                     <Button text="Clear" styleClass="btn-secondary" onAction="#handleClearPhoto"/>

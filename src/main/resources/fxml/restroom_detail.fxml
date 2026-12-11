@@ -9,6 +9,7 @@
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
@@ -17,9 +18,9 @@
       fx:controller="ph.maybidetba.controller.RestroomDetailController" spacing="14.0">
 
     <!-- Restroom selector + header -->
-    <VBox styleClass="card" spacing="10.0">
+    <VBox styleClass="card" spacing="12.0">
         <HBox alignment="CENTER_LEFT" spacing="12.0">
-            <Label text="Select Restroom:" style="-fx-font-weight: bold;"/>
+            <Label text="Select Restroom" styleClass="account-label"/>
             <ComboBox fx:id="restroomSelector" prefWidth="420.0" HBox.hgrow="ALWAYS"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Button fx:id="btnEditThis" text="Edit Info" styleClass="btn-secondary" onAction="#handleEdit"/>
@@ -27,18 +28,19 @@
         </HBox>
         <Separator/>
         <HBox spacing="18.0" alignment="CENTER_LEFT">
-            <VBox spacing="4.0" HBox.hgrow="ALWAYS">
-                <Label fx:id="detailTitle" text="No restroom selected" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
-                <Label fx:id="detailMeta" text="—" style="-fx-text-fill: #475569;"/>
-                <HBox spacing="10.0" alignment="CENTER_LEFT">
-                    <Label fx:id="scorePill" text="0.00 • Unrated" styleClass="pill, pill-slate"/>
+            <VBox spacing="7.0" HBox.hgrow="ALWAYS">
+                <Label fx:id="detailTitle" text="No restroom selected" styleClass="page-title" wrapText="true"/>
+                <Label fx:id="detailMeta" text="—" styleClass="text-muted" wrapText="true"/>
+                <HBox spacing="8.0" alignment="CENTER_LEFT">
                     <Label fx:id="bidetPill" text="Bidet: —" styleClass="pill, pill-slate"/>
+                    <Label fx:id="scorePill" text="0.00 · Unrated" styleClass="pill, pill-slate"/>
                     <Label fx:id="statusPill" text="Status: —" styleClass="pill, pill-slate"/>
                 </HBox>
-                <Label fx:id="breakdownLabel" text="Poopability: —  |  Cleanliness: —  |  Water Pressure: —"
-                       style="-fx-text-fill: #334155; -fx-font-weight: bold;"/>
+                <FlowPane fx:id="detailAmenityPane" hgap="6.0" vgap="6.0"/>
+                <Label fx:id="breakdownLabel" text="Poopability: —  ·  Cleanliness: —  ·  Water Pressure: —"
+                       styleClass="text-secondary, text-bold"/>
             </VBox>
-            <ImageView fx:id="photoPreview" fitHeight="100.0" fitWidth="140.0" preserveRatio="true"/>
+            <ImageView fx:id="photoPreview" fitHeight="110.0" fitWidth="150.0" preserveRatio="true"/>
         </HBox>
     </VBox>
 
@@ -46,36 +48,36 @@
     <HBox spacing="16.0" VBox.vgrow="ALWAYS">
         <VBox styleClass="card" spacing="10.0" HBox.hgrow="ALWAYS">
             <Label text="Field Reviews &amp; Recent Flags" styleClass="card-title"/>
-            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent; -fx-background: transparent;">
+            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="scroll-pane">
                 <VBox fx:id="reviewsContainer" spacing="10.0"/>
             </ScrollPane>
         </VBox>
 
-        <VBox styleClass="card" prefWidth="340.0" minWidth="320.0" spacing="9.0">
+        <VBox styleClass="card" prefWidth="345.0" minWidth="320.0" spacing="9.0">
             <Label text="Add Field Review" styleClass="card-title"/>
             <Separator/>
 
-            <Label fx:id="poopLabel" text="Poopability (40%): 4 / 5"/>
+            <Label fx:id="poopLabel" text="Poopability (40%): 4 / 5" styleClass="text-bold"/>
             <Slider fx:id="poopSlider" min="1" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
 
-            <Label fx:id="cleanLabel" text="Cleanliness (30%): 4 / 5"/>
+            <Label fx:id="cleanLabel" text="Cleanliness (30%): 4 / 5" styleClass="text-bold"/>
             <Slider fx:id="cleanSlider" min="1" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
 
-            <Label fx:id="pressureLabel" text="Water Pressure (30%): 4 / 5 (0 if no bidet)"/>
+            <Label fx:id="pressureLabel" text="Water Pressure (30%): 4 / 5 (0 if no bidet)" styleClass="text-bold"/>
             <Slider fx:id="pressureSlider" min="0" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
 
             <HBox spacing="10.0">
                 <VBox spacing="4.0" HBox.hgrow="ALWAYS">
-                    <Label text="Crowd Level"/>
+                    <Label text="Crowd Level" styleClass="text-muted"/>
                     <ComboBox fx:id="crowdLevelCombo" maxWidth="Infinity"/>
                 </VBox>
                 <VBox spacing="4.0" HBox.hgrow="ALWAYS">
-                    <Label text="Visited Date"/>
+                    <Label text="Visited Date" styleClass="text-muted"/>
                     <TextField fx:id="visitedDateField" promptText="YYYY-MM-DD"/>
                 </VBox>
             </HBox>
 
-            <Label text="Field Notes *"/>
+            <Label text="Field Notes *" styleClass="text-muted"/>
             <TextArea fx:id="fieldNotesArea" prefRowCount="3" wrapText="true" promptText="Practical advice, pressure, tissue stock, lock condition..."/>
 
             <Button text="Submit Review" styleClass="btn-primary" maxWidth="Infinity" onAction="#handleSubmitReview"/>

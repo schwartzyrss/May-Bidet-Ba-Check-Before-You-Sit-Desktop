@@ -5,62 +5,96 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Separator?>
-<?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
 
-<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="ph.maybidetba.controller.MainShellController">
+<!-- Root HBox eliminates the L-shaped seam: full-height dark sidebar on the left,
+     topbar + content workspace + floating toast cleanly contained on the right. -->
+<HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ph.maybidetba.controller.MainShellController">
 
-    <left>
-        <VBox prefWidth="248.0" styleClass="sidebar">
-            <Label text="May Bidet Ba?" styleClass="brand-title"/>
-            <Label text="Check Before You Sit Desktop" styleClass="brand-subtitle"/>
-            <Separator opacity="0.2"/>
+    <!-- Full-Height Navigation Sidebar -->
+    <VBox prefWidth="252.0" minWidth="236.0" maxWidth="264.0" styleClass="sidebar">
+        <HBox styleClass="sidebar-brand-box">
+            <StackPane fx:id="brandBadgeHolder" styleClass="brand-icon-badge"/>
+            <VBox spacing="1.0">
+                <Label text="May Bidet Ba?" styleClass="brand-title"/>
+                <Label text="Check Before You Sit" styleClass="brand-subtitle"/>
+            </VBox>
+        </HBox>
 
-            <Button fx:id="navEmergency" text="Emergency Finder" styleClass="nav-button" onAction="#showEmergencyFinder"/>
-            <Button fx:id="navDirectory" text="Restroom Directory" styleClass="nav-button" onAction="#showDirectory"/>
-            <Button fx:id="navDetail" text="Detail &amp; Field Reviews" styleClass="nav-button" onAction="#showDetail"/>
-            <Button fx:id="navForm" text="Add / Edit Restroom" styleClass="nav-button" onAction="#showAddForm"/>
-            <Button fx:id="navModeration" text="Moderation Queue" styleClass="nav-button" onAction="#showModeration"/>
-            <Button fx:id="navStudio" text="Social Card &amp; PDF Studio" styleClass="nav-button" onAction="#showStudio"/>
-            <Button fx:id="navSettings" text="Settings &amp; Data Manager" styleClass="nav-button" onAction="#showSettings"/>
+        <Separator styleClass="sidebar-divider"/>
 
-            <Region VBox.vgrow="ALWAYS"/>
-            <Separator opacity="0.2"/>
-            <Label fx:id="sidebarDbLabel" text="SQLite: ./data/maybidetba.db"
-                   style="-fx-text-fill: #64748B; -fx-font-size: 11px;" wrapText="true"/>
-        </VBox>
-    </left>
+        <Label text="DISCOVER" styleClass="nav-section-label"/>
+        <Button fx:id="navEmergency" text="Emergency Finder" styleClass="nav-button" onAction="#showEmergencyFinder"/>
+        <Button fx:id="navDirectory" text="Restroom Directory" styleClass="nav-button" onAction="#showDirectory"/>
+        <Button fx:id="navDetail" text="Detail &amp; Field Reviews" styleClass="nav-button" onAction="#showDetail"/>
 
-    <top>
-        <HBox alignment="CENTER_LEFT" spacing="16.0" styleClass="topbar">
-            <VBox>
+        <Label text="CONTRIBUTE &amp; MANAGE" styleClass="nav-section-label"/>
+        <Button fx:id="navForm" text="Add / Edit Restroom" styleClass="nav-button" onAction="#showAddForm"/>
+        <Button fx:id="navModeration" text="Moderation Queue" styleClass="nav-button" onAction="#showModeration"/>
+
+        <Label text="TOOLS &amp; DATA" styleClass="nav-section-label"/>
+        <Button fx:id="navStudio" text="Social Card &amp; PDF Studio" styleClass="nav-button" onAction="#showStudio"/>
+        <Button fx:id="navSettings" text="Settings &amp; Data Manager" styleClass="nav-button" onAction="#showSettings"/>
+
+        <Region VBox.vgrow="ALWAYS"/>
+        <Separator styleClass="sidebar-divider"/>
+
+        <!-- Compact Database Status Indicator -->
+        <HBox fx:id="sidebarDbPill" styleClass="sidebar-db-pill">
+            <Circle radius="4.0" styleClass="sidebar-db-dot"/>
+            <VBox spacing="1.0" HBox.hgrow="ALWAYS">
+                <Label text="Local SQLite Ready" styleClass="sidebar-db-title"/>
+                <Label fx:id="sidebarDbLabel" text="maybidetba.db" styleClass="sidebar-db-meta"/>
+            </VBox>
+        </HBox>
+    </VBox>
+
+    <!-- Main Right Column: Topbar + Optional Freshness Alert + Workspace + Floating Toast -->
+    <VBox HBox.hgrow="ALWAYS" styleClass="main-column">
+        <HBox styleClass="topbar">
+            <VBox spacing="2.0">
                 <Label fx:id="headerTitleLabel" text="Emergency Finder" styleClass="page-title"/>
                 <Label fx:id="headerSubtitleLabel" text="Find verified restrooms with working bidets fast" styleClass="page-subtitle"/>
             </VBox>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="themeToggleButton" text="Dark Theme" styleClass="btn-secondary" onAction="#handleToggleTheme"/>
-            <Label text="Active Account:" style="-fx-text-fill: #475569; -fx-font-weight: bold;"/>
-            <ComboBox fx:id="userSwitcherCombo" prefWidth="230.0"/>
-        </HBox>
-    </top>
 
-    <center>
-        <StackPane fx:id="contentContainer">
-            <padding>
-                <Insets top="20" right="24" bottom="20" left="24"/>
-            </padding>
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <Button fx:id="themeToggleButton" text="Dark" styleClass="btn-pill-toggle" onAction="#handleToggleTheme"/>
+
+            <HBox styleClass="account-control-group">
+                <Label text="Account" styleClass="account-label"/>
+                <ComboBox fx:id="userSwitcherCombo" prefWidth="265.0" minWidth="245.0" styleClass="account-switcher"/>
+            </HBox>
+        </HBox>
+
+        <!-- Contextual Freshness Sweep Alert (only shown when stale restrooms exist) -->
+        <HBox fx:id="freshnessBannerBox" styleClass="freshness-banner" visible="false" managed="false">
+            <Label fx:id="freshnessBannerLabel" text="" styleClass="freshness-banner-text" HBox.hgrow="ALWAYS"/>
+            <Button text="Dismiss" styleClass="btn-icon-clear" onAction="#handleDismissFreshnessBanner"/>
+        </HBox>
+
+        <!-- Content Workspace with Overlaid Auto-Dismissing Toast -->
+        <StackPane VBox.vgrow="ALWAYS">
+            <StackPane fx:id="contentContainer">
+                <padding>
+                    <Insets top="20" right="24" bottom="20" left="24"/>
+                </padding>
+            </StackPane>
+
+            <HBox fx:id="toastBanner" styleClass="toast-banner" visible="false" managed="false"
+                  maxWidth="520.0" maxHeight="44.0" StackPane.alignment="BOTTOM_RIGHT"
+                  onMouseClicked="#handleDismissToast">
+                <StackPane.margin>
+                    <Insets right="24" bottom="20"/>
+                </StackPane.margin>
+                <Circle radius="4.0" styleClass="toast-dot"/>
+                <Label fx:id="statusLabel" text="" styleClass="toast-label" wrapText="true"/>
+            </HBox>
         </StackPane>
-    </center>
-
-    <bottom>
-        <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="status-bar">
-            <Label fx:id="statusLabel" text="Ready."/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Label fx:id="freshnessBannerLabel" text="" style="-fx-text-fill: #B45309; -fx-font-weight: bold;"/>
-        </HBox>
-    </bottom>
-</BorderPane>
+    </VBox>
+</HBox>

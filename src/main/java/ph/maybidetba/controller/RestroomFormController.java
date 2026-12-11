@@ -185,11 +185,11 @@ public class RestroomFormController implements ViewController {
             List<Venue> matches = context.getRestroomService()
                     .findPotentialDuplicateVenues(venueNameField.getText(), venueCityField.getText());
             if (matches.isEmpty()) {
-                duplicateWarningLabel.setStyle("-fx-text-fill: #0F766E; -fx-font-weight: bold;");
+                duplicateWarningLabel.getStyleClass().setAll("label", "status-ok");
                 duplicateWarningLabel.setText("No duplicate venue found.");
             } else {
                 Venue first = matches.get(0);
-                duplicateWarningLabel.setStyle("-fx-text-fill: #B45309; -fx-font-weight: bold;");
+                duplicateWarningLabel.getStyleClass().setAll("label", "status-warn");
                 duplicateWarningLabel.setText("Possible duplicate: " + first.name() + " (" + first.cityMunicipality() + ")");
             }
         } catch (SQLException e) {

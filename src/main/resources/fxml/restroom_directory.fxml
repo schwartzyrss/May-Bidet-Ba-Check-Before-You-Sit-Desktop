@@ -6,8 +6,10 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
@@ -15,37 +17,44 @@
 
     <VBox spacing="12.0" HBox.hgrow="ALWAYS">
         <HBox spacing="10.0" alignment="CENTER_LEFT">
-            <TextField fx:id="filterField" promptText="Search venue, city, floor, or badge..." HBox.hgrow="ALWAYS"/>
+            <HBox fx:id="filterBox" styleClass="search-box" HBox.hgrow="ALWAYS">
+                <StackPane fx:id="filterIconHolder"/>
+                <TextField fx:id="filterField" promptText="Search venue, city, floor, or badge..."
+                           styleClass="search-input-bare" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="clearFilterBtn" text="✕" styleClass="btn-icon-clear"
+                        visible="false" managed="false" onAction="#handleClearFilter"/>
+            </HBox>
             <Button text="+ Add Restroom" styleClass="btn-primary" onAction="#handleAddNew"/>
         </HBox>
 
         <TableView fx:id="directoryTable" VBox.vgrow="ALWAYS">
             <columns>
-                <TableColumn fx:id="colVenue" text="Venue" prefWidth="190"/>
-                <TableColumn fx:id="colCity" text="City" prefWidth="120"/>
-                <TableColumn fx:id="colRestroom" text="Restroom / Floor" prefWidth="180"/>
-                <TableColumn fx:id="colBidet" text="Bidet" prefWidth="115"/>
-                <TableColumn fx:id="colScore" text="Score" prefWidth="70"/>
-                <TableColumn fx:id="colBadge" text="Badge" prefWidth="125"/>
+                <TableColumn fx:id="colVenue" text="Venue" prefWidth="185"/>
+                <TableColumn fx:id="colCity" text="City" prefWidth="115"/>
+                <TableColumn fx:id="colRestroom" text="Restroom / Floor" prefWidth="175"/>
+                <TableColumn fx:id="colBidet" text="Bidet" prefWidth="125"/>
+                <TableColumn fx:id="colScore" text="Score" prefWidth="68"/>
+                <TableColumn fx:id="colBadge" text="Tier" prefWidth="120"/>
                 <TableColumn fx:id="colStatus" text="Status" prefWidth="115"/>
-                <TableColumn fx:id="colFlags" text="Flags" prefWidth="60"/>
+                <TableColumn fx:id="colFlags" text="Flags" prefWidth="58"/>
             </columns>
         </TableView>
     </VBox>
 
-    <!-- Detail Drawer -->
-    <VBox fx:id="drawerBox" prefWidth="310.0" minWidth="290.0" styleClass="card" spacing="10.0">
+    <!-- Quick Detail Drawer -->
+    <VBox fx:id="drawerBox" prefWidth="320.0" minWidth="296.0" styleClass="card" spacing="10.0">
         <Label text="Quick Detail Drawer" styleClass="card-title"/>
         <Separator/>
-        <Label fx:id="drawerTitle" text="Select a restroom" style="-fx-font-weight: bold; -fx-font-size: 14px;" wrapText="true"/>
-        <Label fx:id="drawerAddress" text="Click any row in the directory to inspect details." style="-fx-text-fill: #64748B;" wrapText="true"/>
+        <Label fx:id="drawerTitle" text="Select a restroom" styleClass="card-title-lg" wrapText="true"/>
+        <Label fx:id="drawerAddress" text="Click any row in the directory to inspect details." styleClass="text-muted" wrapText="true"/>
+        <FlowPane fx:id="drawerBadgePane" hgap="6.0" vgap="6.0"/>
         <Separator/>
-        <Label fx:id="drawerBidet" text="Bidet: —"/>
-        <Label fx:id="drawerFee" text="Fee: —"/>
-        <Label fx:id="drawerAmenities" text="Amenities: —" wrapText="true"/>
-        <Label fx:id="drawerScores" text="Score Breakdown: —" wrapText="true"/>
-        <Label fx:id="drawerVerified" text="Last Verified: —" wrapText="true"/>
-        <Label fx:id="drawerNotes" text="" style="-fx-text-fill: #475569; -fx-font-style: italic;" wrapText="true"/>
+        <Label fx:id="drawerBidet" text="Bidet: —" wrapText="true"/>
+        <Label fx:id="drawerFee" text="Fee: —" wrapText="true"/>
+        <FlowPane fx:id="drawerAmenityPane" hgap="6.0" vgap="6.0"/>
+        <Label fx:id="drawerScores" text="Score Breakdown: —" styleClass="text-secondary" wrapText="true"/>
+        <Label fx:id="drawerVerified" text="Last Verified: —" styleClass="text-muted" wrapText="true"/>
+        <Label fx:id="drawerNotes" text="" styleClass="text-muted" wrapText="true"/>
         <Region VBox.vgrow="ALWAYS"/>
         <Button fx:id="btnOpenDetail" text="Open Full Reviews &amp; Flag" styleClass="btn-primary" maxWidth="Infinity"
                 disable="true" onAction="#handleOpenDetail"/>

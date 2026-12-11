@@ -76,7 +76,7 @@
         <CheckBox fx:id="pdfPwdOnlyCheck" text="PWD Accessible Only"/>
 
         <Separator/>
-        <Label fx:id="pdfMatchCountLabel" text="Matching entries: 0" style="-fx-font-weight: bold; -fx-text-fill: #0F766E;"/>
+        <Label fx:id="pdfMatchCountLabel" text="Matching entries: 0" styleClass="text-accent"/>
         <Region VBox.vgrow="ALWAYS"/>
         <Button text="Export Filtered PDF Guide" styleClass="btn-primary" maxWidth="Infinity" onAction="#handleExportPdf"/>
     </VBox>

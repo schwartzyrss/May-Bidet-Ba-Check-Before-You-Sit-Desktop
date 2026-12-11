@@ -1,17 +1,29 @@
 package ph.maybidetba.controller;
 
+import javafx.animation.FadeTransition;
+import javafx.animation.PauseTransition;
+import javafx.animation.SequentialTransition;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.util.Duration;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.User;
+import ph.maybidetba.util.UiIcons;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +51,7 @@ public class MainShellController {
         }
     }
 
+    @FXML private StackPane brandBadgeHolder;
     @FXML private Button navEmergency;
     @FXML private Button navDirectory;
     @FXML private Button navDetail;
@@ -47,14 +60,20 @@ public class MainShellController {
     @FXML private Button navStudio;
     @FXML private Button navSettings;
 
+    @FXML private HBox sidebarDbPill;
+    @FXML private Label sidebarDbLabel;
+
     @FXML private Label headerTitleLabel;
     @FXML private Label headerSubtitleLabel;
     @FXML private Button themeToggleButton;
     @FXML private ComboBox<User> userSwitcherCombo;
-    @FXML private StackPane contentContainer;
-    @FXML private Label statusLabel;
+
+    @FXML private HBox freshnessBannerBox;
     @FXML private Label freshnessBannerLabel;
-    @FXML private Label sidebarDbLabel;
+
+    @FXML private StackPane contentContainer;
+    @FXML private HBox toastBanner;
+    @FXML private Label statusLabel;
 
     private AppContext context;
     private Scene scene;
@@ -62,6 +81,7 @@ public class MainShellController {
     private final Map<ViewKey, ViewController> controllerCache = new HashMap<>();
     private Map<ViewKey, Button> navButtons;
     private ViewKey currentViewKey;
+    private SequentialTransition activeToastAnim;
 
     public void init(AppContext context, Scene scene, int staleCount, boolean seededDemo) {
         this.context = context;
@@ -76,12 +96,19 @@ public class MainShellController {
                 ViewKey.SETTINGS, navSettings
         );
 
-        sidebarDbLabel.setText("SQLite: " + context.getDatabaseManager().getDbFilePath().toString());
+        setupSidebarIcons();
+        updateThemeToggleButton(context.getSessionContext().isDarkTheme());
+
+        Path dbPath = context.getDatabaseManager().getDbFilePath();
+        sidebarDbLabel.setText(dbPath.getFileName() != null ? dbPath.getFileName().toString() : dbPath.toString());
+        Tooltip.install(sidebarDbPill, new Tooltip("SQLite database path:\n" + dbPath.toAbsolutePath()));
+
+        configureAccountSwitcher();
         loadUsersIntoSwitcher();
         userSwitcherCombo.valueProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null) {
+            if (newVal != null && (oldVal == null || oldVal.id() != newVal.id())) {
                 context.getSessionContext().setCurrentUser(newVal);
-                setStatus("Switched active account to " + newVal.displayName() + " [" + newVal.role().getLabel() + "]");
+                setStatus("Switched account to " + newVal.displayName() + " (" + newVal.role().getLabel() + ")");
                 ViewController active = getActiveController();
                 if (active != null) {
                     active.onShow();
@@ -90,22 +117,94 @@ public class MainShellController {
         });
 
         if (staleCount > 0) {
-            freshnessBannerLabel.setText("Freshness Sweep: " + staleCount + " restroom(s) marked NEEDS_RECHECK (>180d)");
-        }
-        if (seededDemo) {
-            setStatus("Demo Philippine mall & expressway entries loaded (--seed-demo).");
+            freshnessBannerLabel.setText("Freshness Sweep: " + staleCount + " restroom(s) marked NEEDS_RECHECK (>180 days since verification)");
+            freshnessBannerBox.setVisible(true);
+            freshnessBannerBox.setManaged(true);
         }
 
         navigateTo(ViewKey.EMERGENCY);
+
+        if (seededDemo) {
+            setStatus("Demo Philippine mall & expressway entries loaded.");
+        }
+    }
+
+    private void setupSidebarIcons() {
+        brandBadgeHolder.getChildren().setAll(UiIcons.icon(UiIcons.DROPLET, 18, "brand-icon-svg"));
+        navEmergency.setGraphic(UiIcons.icon(UiIcons.BOLT, 15, "nav-icon"));
+        navDirectory.setGraphic(UiIcons.icon(UiIcons.LIST_GRID, 15, "nav-icon"));
+        navDetail.setGraphic(UiIcons.icon(UiIcons.STAR, 15, "nav-icon"));
+        navForm.setGraphic(UiIcons.icon(UiIcons.PLUS_CIRCLE, 15, "nav-icon"));
+        navModeration.setGraphic(UiIcons.icon(UiIcons.SHIELD_CHECK, 15, "nav-icon"));
+        navStudio.setGraphic(UiIcons.icon(UiIcons.SPARKLES, 15, "nav-icon"));
+        navSettings.setGraphic(UiIcons.icon(UiIcons.SLIDERS, 15, "nav-icon"));
+    }
+
+    private void configureAccountSwitcher() {
+        userSwitcherCombo.setCellFactory(lv -> createUserCell());
+        userSwitcherCombo.setButtonCell(createUserCell());
+    }
+
+    private ListCell<User> createUserCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(User item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                Label nameLabel = new Label(item.displayName());
+                nameLabel.setStyle("-fx-font-weight: bold;");
+                Region spacer = new Region();
+                HBox.setHgrow(spacer, Priority.ALWAYS);
+                Label roleTag = new Label(item.role() != null ? item.role().getLabel() : "User");
+                roleTag.getStyleClass().add("account-role-tag");
+
+                HBox box = new HBox(8, nameLabel, spacer, roleTag);
+                box.setAlignment(Pos.CENTER_LEFT);
+                setText(null);
+                setGraphic(box);
+            }
+        };
+    }
+
+    private void updateThemeToggleButton(boolean isDark) {
+        if (isDark) {
+            themeToggleButton.setText("Light");
+            themeToggleButton.setGraphic(UiIcons.icon(UiIcons.SUN_FILLED, 14, "btn-icon"));
+        } else {
+            themeToggleButton.setText("Dark");
+            themeToggleButton.setGraphic(UiIcons.icon(UiIcons.MOON, 14, "btn-icon"));
+        }
     }
 
     @FXML
     private void handleToggleTheme() {
         boolean nextDark = !context.getSessionContext().isDarkTheme();
         context.getSessionContext().setDarkTheme(nextDark);
-        String cssPath = nextDark ? "/css/dark.css" : "/css/light.css";
-        scene.getStylesheets().setAll(getClass().getResource(cssPath).toExternalForm());
-        themeToggleButton.setText(nextDark ? "Light Theme" : "Dark Theme");
+        String themeCss = nextDark ? "/css/dark.css" : "/css/light.css";
+        scene.getStylesheets().setAll(
+                getClass().getResource(themeCss).toExternalForm(),
+                getClass().getResource("/css/base.css").toExternalForm()
+        );
+        updateThemeToggleButton(nextDark);
+    }
+
+    @FXML
+    private void handleDismissFreshnessBanner() {
+        freshnessBannerBox.setVisible(false);
+        freshnessBannerBox.setManaged(false);
+    }
+
+    @FXML
+    private void handleDismissToast() {
+        if (activeToastAnim != null) {
+            activeToastAnim.stop();
+        }
+        toastBanner.setVisible(false);
+        toastBanner.setManaged(false);
     }
 
     private void loadUsersIntoSwitcher() {
@@ -172,7 +271,33 @@ public class MainShellController {
     }
 
     public void setStatus(String message) {
+        if (message == null || message.isBlank()) {
+            return;
+        }
         statusLabel.setText(message);
+        if (activeToastAnim != null) {
+            activeToastAnim.stop();
+        }
+        toastBanner.setOpacity(0.0);
+        toastBanner.setVisible(true);
+        toastBanner.setManaged(true);
+
+        FadeTransition fadeIn = new FadeTransition(Duration.millis(180), toastBanner);
+        fadeIn.setFromValue(0.0);
+        fadeIn.setToValue(1.0);
+
+        PauseTransition hold = new PauseTransition(Duration.seconds(4.0));
+
+        FadeTransition fadeOut = new FadeTransition(Duration.millis(280), toastBanner);
+        fadeOut.setFromValue(1.0);
+        fadeOut.setToValue(0.0);
+        fadeOut.setOnFinished(e -> {
+            toastBanner.setVisible(false);
+            toastBanner.setManaged(false);
+        });
+
+        activeToastAnim = new SequentialTransition(fadeIn, hold, fadeOut);
+        activeToastAnim.play();
     }
 
     private void updateNavStyles(ViewKey activeKey) {

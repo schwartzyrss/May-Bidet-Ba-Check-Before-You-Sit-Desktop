@@ -1,181 +1,98 @@
+/* ==========================================================================
+   May Bidet Ba? : Light Theme Design Tokens (JavaFX Looked-Up Colors)
+   ========================================================================== */
+
 .root {
-    -fx-font-family: "Segoe UI", "Inter", system-ui, sans-serif;
-    -fx-font-size: 13px;
-    -fx-background-color: #F4F7F9;
-    -fx-text-fill: #0F172A;
-}
+    /* Surfaces */
+    -color-bg-app: #F8FAFC;
+    -color-bg-surface: #FFFFFF;
+    -color-bg-surface-hover: #F8FAFC;
+    -color-bg-subtle: #F1F5F9;
+    -color-bg-input: #FFFFFF;
+    -color-bg-input-focus: #FFFFFF;
 
-.sidebar {
-    -fx-background-color: #0F172A;
-    -fx-padding: 20 14 20 14;
-    -fx-spacing: 6;
-}
+    /* Borders & Dividers */
+    -color-border: #E2E8F0;
+    -color-border-strong: #CBD5E1;
+    -color-divider: #E2E8F0;
 
-.brand-title {
-    -fx-text-fill: #2DD4BF;
-    -fx-font-size: 19px;
-    -fx-font-weight: bold;
-}
+    /* Typography */
+    -color-text-primary: #0F172A;
+    -color-text-secondary: #475569;
+    -color-text-muted: #64748B;
+    -color-text-inverse: #FFFFFF;
 
-.brand-subtitle {
-    -fx-text-fill: #94A3B8;
-    -fx-font-size: 11px;
-    -fx-padding: 0 0 12 0;
-}
+    /* Brand Accent (Deep Teal) */
+    -color-accent: #0F766E;
+    -color-accent-hover: #0D9488;
+    -color-accent-pressed: #115E59;
+    -color-accent-soft: #CCFBF1;
+    -color-accent-soft-border: #5EEAD4;
+    -color-accent-text: #0F766E;
 
-.nav-button {
-    -fx-background-color: transparent;
-    -fx-text-fill: #CBD5E1;
-    -fx-alignment: CENTER_LEFT;
-    -fx-padding: 10 14 10 14;
-    -fx-background-radius: 8;
-    -fx-font-size: 13px;
-    -fx-cursor: hand;
-    -fx-max-width: Infinity;
-}
+    /* Sidebar (Deep Slate - Full Height) */
+    -color-sidebar-bg: #0F172A;
+    -color-sidebar-border: #1E293B;
+    -color-sidebar-text: #CBD5E1;
+    -color-sidebar-muted: #64748B;
+    -color-sidebar-hover: #1E293B;
+    -color-sidebar-active-bg: #134E4A;
+    -color-sidebar-active-text: #F0FDFA;
+    -color-sidebar-active-bar: #2DD4BF;
+    -color-sidebar-brand: #2DD4BF;
+    -color-sidebar-chip-bg: #1E293B;
 
-.nav-button:hover {
-    -fx-background-color: #1E293B;
-    -fx-text-fill: #FFFFFF;
-}
+    /* Semantic Pills: Bidet OK (Emerald), Verified (Indigo), Score Gold (Amber), Danger (Rose), Neutral (Slate) */
+    -color-ok-bg: #DCFCE7;
+    -color-ok-border: #86EFAC;
+    -color-ok-text: #166534;
 
-.nav-button-active {
-    -fx-background-color: #0F766E;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-weight: bold;
-}
+    -color-verified-bg: #EEF2FF;
+    -color-verified-border: #C7D2FE;
+    -color-verified-text: #3730A3;
 
-.topbar {
-    -fx-background-color: #FFFFFF;
-    -fx-border-color: #E2E8F0;
-    -fx-border-width: 0 0 1 0;
-    -fx-padding: 12 24 12 24;
-}
+    -color-gold-bg: #FEF3C7;
+    -color-gold-border: #FDE68A;
+    -color-gold-text: #92400E;
 
-.page-title {
-    -fx-font-size: 20px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #0F172A;
-}
+    -color-info-bg: #E0F2FE;
+    -color-info-border: #BAE6FD;
+    -color-info-text: #075985;
 
-.page-subtitle {
-    -fx-font-size: 12.5px;
-    -fx-text-fill: #64748B;
-}
+    -color-warn-bg: #FFFBEB;
+    -color-warn-border: #FCD34D;
+    -color-warn-text: #92400E;
 
-.card {
-    -fx-background-color: #FFFFFF;
-    -fx-background-radius: 10;
-    -fx-border-color: #E2E8F0;
-    -fx-border-radius: 10;
-    -fx-border-width: 1;
-    -fx-padding: 16;
-}
+    -color-danger-bg: #FEE2E2;
+    -color-danger-border: #FECACA;
+    -color-danger-text: #991B1B;
+    -color-danger-solid: #DC2626;
+    -color-danger-solid-hover: #B91C1C;
 
-.card-title {
-    -fx-font-size: 15px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #0F172A;
-}
+    -color-neutral-bg: #F1F5F9;
+    -color-neutral-border: #E2E8F0;
+    -color-neutral-text: #475569;
 
-.btn-primary {
-    -fx-background-color: #0F766E;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-weight: bold;
-    -fx-background-radius: 7;
-    -fx-padding: 8 16 8 16;
-    -fx-cursor: hand;
-}
+    /* Buttons */
+    -color-btn-secondary-bg: #F1F5F9;
+    -color-btn-secondary-hover: #E2E8F0;
+    -color-btn-secondary-border: #CBD5E1;
+    -color-btn-secondary-text: #1E293B;
 
-.btn-primary:hover {
-    -fx-background-color: #0D9488;
-}
+    /* Table */
+    -color-table-header: #F8FAFC;
+    -color-table-row: #FFFFFF;
+    -color-table-row-alt: #FAFBFD;
+    -color-table-row-hover: #F1F5F9;
+    -color-table-row-selected: #CCFBF1;
+    -color-table-row-selected-text: #0F172A;
 
-.btn-secondary {
-    -fx-background-color: #E2E8F0;
-    -fx-text-fill: #1E293B;
-    -fx-font-weight: bold;
-    -fx-background-radius: 7;
-    -fx-padding: 8 14 8 14;
-    -fx-cursor: hand;
-}
+    /* Toast */
+    -color-toast-bg: #0F172A;
+    -color-toast-text: #F8FAFC;
+    -color-toast-border: #334155;
 
-.btn-secondary:hover {
-    -fx-background-color: #CBD5E1;
-}
-
-.btn-danger {
-    -fx-background-color: #DC2626;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-weight: bold;
-    -fx-background-radius: 7;
-    -fx-padding: 8 14 8 14;
-    -fx-cursor: hand;
-}
-
-.btn-danger:hover {
-    -fx-background-color: #B91C1C;
-}
-
-.btn-warning {
-    -fx-background-color: #D97706;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-weight: bold;
-    -fx-background-radius: 7;
-    -fx-padding: 8 14 8 14;
-    -fx-cursor: hand;
-}
-
-.pill {
-    -fx-padding: 3 10 3 10;
-    -fx-background-radius: 12;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-}
-
-.pill-green {
-    -fx-background-color: #CCFBF1;
-    -fx-text-fill: #0F766E;
-}
-
-.pill-amber {
-    -fx-background-color: #FEF3C7;
-    -fx-text-fill: #B45309;
-}
-
-.pill-red {
-    -fx-background-color: #FEE2E2;
-    -fx-text-fill: #B91C1C;
-}
-
-.pill-slate {
-    -fx-background-color: #E2E8F0;
-    -fx-text-fill: #334155;
-}
-
-.social-card {
-    -fx-background-color: linear-gradient(to bottom right, #0F172A, #0F766E);
-    -fx-background-radius: 14;
-    -fx-padding: 24;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.25), 14, 0, 0, 6);
-}
-
-.status-bar {
-    -fx-background-color: #FFFFFF;
-    -fx-border-color: #E2E8F0;
-    -fx-border-width: 1 0 0 0;
-    -fx-padding: 6 20 6 20;
-    -fx-text-fill: #475569;
-    -fx-font-size: 11.5px;
-}
-
-.table-view {
-    -fx-background-color: #FFFFFF;
-    -fx-border-color: #E2E8F0;
-    -fx-border-radius: 8;
-    -fx-background-radius: 8;
-}
-
-.table-view .column-header-background {
-    -fx-background-color: #F1F5F9;
+    /* Shadows */
+    -color-shadow: rgba(15, 23, 42, 0.06);
+    -color-shadow-hover: rgba(15, 23, 42, 0.11);
 }

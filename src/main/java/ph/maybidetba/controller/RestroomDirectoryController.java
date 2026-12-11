@@ -10,19 +10,28 @@ import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.Restroom;
 import ph.maybidetba.util.DateTimeUtil;
+import ph.maybidetba.util.UiIcons;
 
 import java.sql.SQLException;
 import java.util.List;
 
 public class RestroomDirectoryController implements ViewController {
 
+    @FXML private HBox filterBox;
+    @FXML private StackPane filterIconHolder;
     @FXML private TextField filterField;
+    @FXML private Button clearFilterBtn;
+
     @FXML private TableView<Restroom> directoryTable;
     @FXML private TableColumn<Restroom, String> colVenue;
     @FXML private TableColumn<Restroom, String> colCity;
@@ -35,9 +44,10 @@ public class RestroomDirectoryController implements ViewController {
 
     @FXML private Label drawerTitle;
     @FXML private Label drawerAddress;
+    @FXML private FlowPane drawerBadgePane;
     @FXML private Label drawerBidet;
     @FXML private Label drawerFee;
-    @FXML private Label drawerAmenities;
+    @FXML private FlowPane drawerAmenityPane;
     @FXML private Label drawerScores;
     @FXML private Label drawerVerified;
     @FXML private Label drawerNotes;
@@ -54,6 +64,14 @@ public class RestroomDirectoryController implements ViewController {
         this.context = context;
         this.shell = shell;
 
+        filterIconHolder.getChildren().setAll(UiIcons.icon(UiIcons.SEARCH, 15, "search-icon"));
+        filterField.focusedProperty().addListener((obs, oldF, isF) -> {
+            filterBox.getStyleClass().remove("search-box-focused");
+            if (isF) {
+                filterBox.getStyleClass().add("search-box-focused");
+            }
+        });
+
         colVenue.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().venueName()));
         colCity.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().venueCity()));
         colRestroom.setCellValueFactory(d -> new SimpleStringProperty(
@@ -66,8 +84,59 @@ public class RestroomDirectoryController implements ViewController {
         colStatus.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().verificationStatus().getLabel()));
         colFlags.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().openFlagCount()));
 
+        // Semantic badge cells for rapid scanning in directory rows
+        colBidet.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || getTableRow() == null || getTableRow().getItem() == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                Restroom r = getTableRow().getItem();
+                Label pill = new Label(item);
+                pill.getStyleClass().addAll("pill", UiIcons.pillClassForBidet(r.bidetStatus()));
+                setText(null);
+                setGraphic(pill);
+            }
+        });
+
+        colStatus.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || getTableRow() == null || getTableRow().getItem() == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                Restroom r = getTableRow().getItem();
+                Label pill = new Label(item);
+                pill.getStyleClass().addAll("pill", UiIcons.pillClassForVerification(r.verificationStatus()));
+                setText(null);
+                setGraphic(pill);
+            }
+        });
+
+        colScore.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Number item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    return;
+                }
+                setText(item.doubleValue() > 0 ? String.format("%.2f", item.doubleValue()) : "—");
+            }
+        });
+
         filteredList = new FilteredList<>(masterList, p -> true);
         filterField.textProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasText = newVal != null && !newVal.isEmpty();
+            clearFilterBtn.setVisible(hasText);
+            clearFilterBtn.setManaged(hasText);
+
             String q = newVal == null ? "" : newVal.trim().toLowerCase();
             filteredList.setPredicate(r -> q.isEmpty()
                     || contains(r.venueName(), q)
@@ -100,33 +169,60 @@ public class RestroomDirectoryController implements ViewController {
     }
 
     private void updateDrawer(Restroom r) {
+        drawerBadgePane.getChildren().clear();
+        drawerAmenityPane.getChildren().clear();
+
         if (r == null) {
             drawerTitle.setText("Select a restroom");
             drawerAddress.setText("Click any row in the directory to inspect details.");
+            drawerBidet.setText("Bidet: —");
+            drawerFee.setText("Fee: —");
+            drawerScores.setText("Score Breakdown: —");
+            drawerVerified.setText("Last Verified: —");
+            drawerNotes.setText("");
             btnOpenDetail.setDisable(true);
             btnEditRestroom.setDisable(true);
             return;
         }
         drawerTitle.setText(r.displayLabel());
         drawerAddress.setText(r.venueAddress() + " (" + r.venueCity() + ", " + r.venueProvince() + ")");
-        drawerBidet.setText("Bidet: " + r.bidetStatus().getLabel()
-                + (r.bidetType() != null ? " [" + r.bidetType().getLabel() + "]" : ""));
-        drawerFee.setText("Fee: " + (r.isFree() ? "Free" : String.format("PHP %.2f", r.accessFeePhp()))
-                + " • " + r.genderAccess().getLabel());
-        drawerAmenities.setText(String.format("Amenities: PWD=%s, Tissue=%s, Soap=%s, Lock=%s, Aircon=%s",
-                r.pwdAccessible() ? "Yes" : "No",
-                r.hasTissue() ? "Yes" : "No",
-                r.hasSoap() ? "Yes" : "No",
-                r.hasWorkingLock() ? "Yes" : "No",
-                r.hasAircon() ? "Yes" : "No"));
-        drawerScores.setText(String.format("Weighted: %.2f (%s) | Poop: %.1f | Clean: %.1f | Pressure: %.1f (%d reviews)",
-                r.weightedScore(), r.badge(), r.avgPoopability(),
-                r.avgCleanliness(), r.avgWaterPressure(), r.reviewCount()));
-        drawerVerified.setText("Verification: " + r.verificationStatus().getLabel()
-                + " (Last Verified: " + DateTimeUtil.formatDateOnly(r.lastVerifiedAt()) + ")");
+
+        Label bidetPill = new Label(r.bidetStatus().getLabel());
+        bidetPill.getStyleClass().addAll("pill", UiIcons.pillClassForBidet(r.bidetStatus()));
+        Label statusPill = new Label(r.verificationStatus().getLabel());
+        statusPill.getStyleClass().addAll("pill", UiIcons.pillClassForVerification(r.verificationStatus()));
+        Label scorePill = new Label(r.reviewCount() > 0 ? String.format("★ %.2f · %s", r.weightedScore(), r.badge()) : "Unrated");
+        scorePill.getStyleClass().addAll("pill", UiIcons.pillClassForScore(r.weightedScore(), r.badge()));
+        drawerBadgePane.getChildren().addAll(bidetPill, scorePill, statusPill);
+
+        drawerBidet.setText("Type: " + (r.bidetType() != null ? r.bidetType().getLabel() : "Unspecified"));
+        drawerFee.setText("Access: " + (r.isFree() ? "Free" : String.format("PHP %.2f", r.accessFeePhp()))
+                + " · " + r.genderAccess().getLabel());
+
+        if (r.pwdAccessible()) drawerAmenityPane.getChildren().add(chip("✓ PWD"));
+        if (r.hasTissue()) drawerAmenityPane.getChildren().add(chip("✓ Tissue"));
+        if (r.hasSoap()) drawerAmenityPane.getChildren().add(chip("✓ Soap"));
+        if (r.hasWorkingLock()) drawerAmenityPane.getChildren().add(chip("✓ Lock"));
+        if (r.hasAircon()) drawerAmenityPane.getChildren().add(chip("✓ Aircon"));
+
+        drawerScores.setText(String.format("Poopability %.1f · Cleanliness %.1f · Pressure %.1f (%d reviews)",
+                r.avgPoopability(), r.avgCleanliness(), r.avgWaterPressure(), r.reviewCount()));
+        drawerVerified.setText("Last Verified: " + DateTimeUtil.formatDateOnly(r.lastVerifiedAt()));
         drawerNotes.setText("Landmark: " + r.landmarkHint());
         btnOpenDetail.setDisable(false);
         btnEditRestroom.setDisable(false);
+    }
+
+    private Label chip(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("amenity-chip");
+        return l;
+    }
+
+    @FXML
+    private void handleClearFilter() {
+        filterField.clear();
+        filterField.requestFocus();
     }
 
     @FXML

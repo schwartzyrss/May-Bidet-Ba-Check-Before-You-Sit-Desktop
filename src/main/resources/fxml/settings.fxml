@@ -17,7 +17,7 @@
         <VBox styleClass="card" spacing="10.0" HBox.hgrow="ALWAYS">
             <Label text="SQLite Database Backup &amp; Restore" styleClass="card-title"/>
             <Separator/>
-            <Label fx:id="dbPathLabel" text="Database: ./data/maybidetba.db" style="-fx-text-fill: #475569;"/>
+            <Label fx:id="dbPathLabel" text="Database: ./data/maybidetba.db" styleClass="text-muted" wrapText="true"/>
             <HBox spacing="10.0">
                 <Button text="Backup SQLite (.db)..." styleClass="btn-primary" onAction="#handleBackupDb"/>
                 <Button text="Restore SQLite (.db)..." styleClass="btn-warning" onAction="#handleRestoreDb"/>
@@ -29,7 +29,7 @@
             <Label text="CSV Export &amp; Freshness Maintenance" styleClass="card-title"/>
             <Separator/>
             <Label text="Export all venues &amp; restrooms to CSV or run the 180-day freshness sweep manually."
-                   style="-fx-text-fill: #475569;" wrapText="true"/>
+                   styleClass="text-muted" wrapText="true"/>
             <HBox spacing="10.0">
                 <Button text="Export All to CSV..." styleClass="btn-primary" onAction="#handleExportCsv"/>
                 <Button text="Run 180-Day Freshness Sweep" styleClass="btn-secondary" onAction="#handleRunFreshness"/>

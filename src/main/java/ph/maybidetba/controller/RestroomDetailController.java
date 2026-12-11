@@ -13,6 +13,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import ph.maybidetba.AppContext;
@@ -24,6 +25,7 @@ import ph.maybidetba.model.StatusReport;
 import ph.maybidetba.util.AlertUtil;
 import ph.maybidetba.util.DateTimeUtil;
 import ph.maybidetba.util.MediaStorageUtil;
+import ph.maybidetba.util.UiIcons;
 
 import java.io.File;
 import java.sql.SQLException;
@@ -41,6 +43,7 @@ public class RestroomDetailController implements ViewController {
     @FXML private Label scorePill;
     @FXML private Label bidetPill;
     @FXML private Label statusPill;
+    @FXML private FlowPane detailAmenityPane;
     @FXML private Label breakdownLabel;
     @FXML private ImageView photoPreview;
     @FXML private VBox reviewsContainer;
@@ -121,22 +124,43 @@ public class RestroomDetailController implements ViewController {
             }
             currentRestroom = opt.get();
             detailTitle.setText(currentRestroom.displayLabel());
-            String fee = currentRestroom.isFree() ? "Free" : String.format("PHP %.0f", currentRestroom.accessFeePhp());
-            detailMeta.setText(String.format("%s, %s • %s • %s • PWD: %s • Tissue: %s • Soap: %s • Lock: %s • AC: %s",
-                    currentRestroom.venueCity(), currentRestroom.venueProvince(), fee,
-                    currentRestroom.genderAccess().getLabel(),
-                    currentRestroom.pwdAccessible() ? "Yes" : "No",
-                    currentRestroom.hasTissue() ? "Yes" : "No",
-                    currentRestroom.hasSoap() ? "Yes" : "No",
-                    currentRestroom.hasWorkingLock() ? "Yes" : "No",
-                    currentRestroom.hasAircon() ? "Yes" : "No"));
+            detailMeta.setText(String.format("%s, %s · %s · %s",
+                    currentRestroom.venueCity(),
+                    currentRestroom.venueProvince(),
+                    currentRestroom.venueCategory(),
+                    currentRestroom.genderAccess().getLabel()));
 
-            scorePill.setText(String.format("%.2f • %s", currentRestroom.weightedScore(), currentRestroom.badge()));
-            bidetPill.setText("Bidet: " + currentRestroom.bidetStatus().getLabel());
-            statusPill.setText("Status: " + currentRestroom.verificationStatus().getLabel()
-                    + " (Open Flags: " + currentRestroom.openFlagCount() + ")");
+            bidetPill.setText(currentRestroom.bidetStatus().getLabel());
+            bidetPill.getStyleClass().setAll("pill", UiIcons.pillClassForBidet(currentRestroom.bidetStatus()));
 
-            breakdownLabel.setText(String.format("Poopability: %.2f  |  Cleanliness: %.2f  |  Water Pressure: %.2f  (%d reviews)",
+            String scoreText = currentRestroom.reviewCount() > 0
+                    ? String.format("★ %.2f · %s", currentRestroom.weightedScore(), currentRestroom.badge())
+                    : "Unrated";
+            scorePill.setText(scoreText);
+            scorePill.getStyleClass().setAll("pill",
+                    UiIcons.pillClassForScore(currentRestroom.weightedScore(), currentRestroom.badge()));
+
+            String flagSuffix = currentRestroom.openFlagCount() > 0
+                    ? " · " + currentRestroom.openFlagCount() + " Open Flag(s)"
+                    : "";
+            statusPill.setText(currentRestroom.verificationStatus().getLabel() + flagSuffix);
+            statusPill.getStyleClass().setAll("pill",
+                    UiIcons.pillClassForVerification(currentRestroom.verificationStatus()));
+
+            detailAmenityPane.getChildren().clear();
+            Label feeChip = new Label(currentRestroom.isFree()
+                    ? "Free Entry"
+                    : String.format("PHP %.0f", currentRestroom.accessFeePhp()));
+            feeChip.getStyleClass().addAll("amenity-chip",
+                    currentRestroom.isFree() ? "amenity-chip-free" : "amenity-chip-paid");
+            detailAmenityPane.getChildren().add(feeChip);
+            if (currentRestroom.pwdAccessible()) detailAmenityPane.getChildren().add(amenityChip("✓ PWD"));
+            if (currentRestroom.hasTissue()) detailAmenityPane.getChildren().add(amenityChip("✓ Tissue"));
+            if (currentRestroom.hasSoap()) detailAmenityPane.getChildren().add(amenityChip("✓ Soap"));
+            if (currentRestroom.hasWorkingLock()) detailAmenityPane.getChildren().add(amenityChip("✓ Lock"));
+            if (currentRestroom.hasAircon()) detailAmenityPane.getChildren().add(amenityChip("✓ Aircon"));
+
+            breakdownLabel.setText(String.format("Poopability: %.2f  ·  Cleanliness: %.2f  ·  Water Pressure: %.2f  (%d reviews)",
                     currentRestroom.avgPoopability(), currentRestroom.avgCleanliness(),
                     currentRestroom.avgWaterPressure(), currentRestroom.reviewCount()));
 
@@ -151,17 +175,24 @@ public class RestroomDetailController implements ViewController {
         }
     }
 
+    private Label amenityChip(String text) {
+        Label lbl = new Label(text);
+        lbl.getStyleClass().add("amenity-chip");
+        return lbl;
+    }
+
     private void loadReviewsAndFlags(long restroomId) throws SQLException {
         reviewsContainer.getChildren().clear();
         List<StatusReport> reports = context.getModerationService().getReportsForRestroom(restroomId);
         for (StatusReport sr : reports) {
             VBox box = new VBox(4);
-            box.setStyle("-fx-background-color: #FEF2F2; -fx-border-color: #FECACA; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 10;");
-            Label lbl = new Label("[FLAG: " + sr.issueType().getLabel() + " • " + sr.status().getLabel() + "] by "
-                    + sr.reporterName() + " on " + DateTimeUtil.formatDisplay(sr.createdAt()));
-            lbl.setStyle("-fx-font-weight: bold; -fx-text-fill: #991B1B;");
+            box.getStyleClass().add("flag-alert-card");
+            Label lbl = new Label("FLAG · " + sr.issueType().getLabel() + " (" + sr.status().getLabel() + ") — "
+                    + sr.reporterName() + " · " + DateTimeUtil.formatDisplay(sr.createdAt()));
+            lbl.getStyleClass().add("flag-alert-title");
+            lbl.setWrapText(true);
             Label desc = new Label(sr.details() != null ? sr.details() : "");
-            desc.setStyle("-fx-text-fill: #7F1D1D;");
+            desc.getStyleClass().add("flag-alert-desc");
             desc.setWrapText(true);
             box.getChildren().addAll(lbl, desc);
             reviewsContainer.getChildren().add(box);
@@ -170,22 +201,23 @@ public class RestroomDetailController implements ViewController {
         List<Review> reviews = context.getRestroomService().findReviews(restroomId);
         if (reviews.isEmpty() && reports.isEmpty()) {
             Label empty = new Label("No field reviews yet. Be the first to rate this restroom!");
-            empty.setStyle("-fx-text-fill: #64748B;");
+            empty.getStyleClass().add("text-muted");
             reviewsContainer.getChildren().add(empty);
             return;
         }
         for (Review r : reviews) {
-            VBox card = new VBox(4);
-            card.getStyleClass().add("card");
-            Label head = new Label(r.reviewerName() + " • Visited " + r.visitedDate()
-                    + " • Crowd: " + r.crowdLevel().getLabel());
-            head.setStyle("-fx-font-weight: bold;");
-            Label scores = new Label(String.format("Poopability: %d/5  |  Cleanliness: %d/5  |  Water Pressure: %d/5",
+            VBox card = new VBox(5);
+            card.getStyleClass().add("review-card");
+            Label head = new Label(r.reviewerName() + " · Visited " + r.visitedDate()
+                    + " · Crowd: " + r.crowdLevel().getLabel());
+            head.getStyleClass().add("text-bold");
+            Label scores = new Label(String.format("Poopability %d/5  ·  Cleanliness %d/5  ·  Water Pressure %d/5",
                     r.poopabilityRating(), r.cleanlinessRating(), r.waterPressureRating()));
-            scores.setStyle("-fx-text-fill: #0F766E; -fx-font-weight: bold;");
+            scores.getStyleClass().add("text-accent");
             card.getChildren().addAll(head, scores);
             if (r.fieldNotes() != null && !r.fieldNotes().isBlank()) {
                 Label comment = new Label(r.fieldNotes());
+                comment.getStyleClass().add("text-secondary");
                 comment.setWrapText(true);
                 card.getChildren().add(comment);
             }
@@ -197,6 +229,7 @@ public class RestroomDetailController implements ViewController {
         currentRestroom = null;
         detailTitle.setText("No restrooms in database yet");
         detailMeta.setText("Add a restroom or launch with --seed-demo.");
+        detailAmenityPane.getChildren().clear();
         btnEditThis.setDisable(true);
         btnFlagIssue.setDisable(true);
         reviewsContainer.getChildren().clear();
