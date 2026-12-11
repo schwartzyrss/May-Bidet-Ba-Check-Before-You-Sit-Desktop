@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ph.maybidetba.controller.ModerationQueueController" spacing="12.0">
+
+    <HBox fx:id="roleGateBanner" alignment="CENTER_LEFT" spacing="12.0"
+          style="-fx-background-color: #FEF3C7; -fx-border-color: #F59E0B; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 12;">
+        <Label fx:id="roleGateLabel"
+               text="Role-Gated Area: Switch to Moderator or Admin in the top-right Account switcher to approve submissions or resolve flags."
+               style="-fx-text-fill: #92400E; -fx-font-weight: bold;" wrapText="true"/>
+    </HBox>
+
+    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+        <Tab text="Pending Submissions &amp; Rechecks">
+            <VBox spacing="10.0" style="-fx-padding: 12 0 0 0;">
+                <TableView fx:id="pendingTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colPendVenue" text="Venue" prefWidth="210"/>
+                        <TableColumn fx:id="colPendCity" text="City" prefWidth="130"/>
+                        <TableColumn fx:id="colPendRestroom" text="Restroom / Floor" prefWidth="200"/>
+                        <TableColumn fx:id="colPendBidet" text="Bidet" prefWidth="120"/>
+                        <TableColumn fx:id="colPendStatus" text="Queue Status" prefWidth="140"/>
+                        <TableColumn fx:id="colPendFlags" text="Open Flags" prefWidth="90"/>
+                    </columns>
+                </TableView>
+
+                <HBox spacing="10.0" alignment="CENTER_LEFT">
+                    <TextField fx:id="rejectReasonField" promptText="Rejection reason (optional)..." prefWidth="300.0"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="btnInspectPending" text="Inspect" styleClass="btn-secondary" onAction="#handleInspectPending"/>
+                    <Button fx:id="btnApprovePending" text="Approve &amp; Verify" styleClass="btn-primary" onAction="#handleApprovePending"/>
+                    <Button fx:id="btnRejectPending" text="Reject" styleClass="btn-danger" onAction="#handleRejectPending"/>
+                </HBox>
+            </VBox>
+        </Tab>
+
+        <Tab text="Open Status Flags">
+            <VBox spacing="10.0" style="-fx-padding: 12 0 0 0;">
+                <TableView fx:id="flagsTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colFlagRestroom" text="Restroom" prefWidth="260"/>
+                        <TableColumn fx:id="colFlagType" text="Issue Type" prefWidth="130"/>
+                        <TableColumn fx:id="colFlagReporter" text="Reporter" prefWidth="130"/>
+                        <TableColumn fx:id="colFlagDesc" text="Description" prefWidth="260"/>
+                        <TableColumn fx:id="colFlagDate" text="Reported At" prefWidth="140"/>
+                    </columns>
+                </TableView>
+
+                <HBox spacing="10.0" alignment="CENTER_LEFT">
+                    <Label text="Set Bidet Status:"/>
+                    <ComboBox fx:id="flagBidetCombo" prefWidth="160.0"/>
+                    <TextField fx:id="resolutionNoteField" promptText="Resolution note..." prefWidth="240.0" HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="btnResolveFlag" text="Resolve Flag" styleClass="btn-primary" onAction="#handleResolveFlag"/>
+                    <Button fx:id="btnDismissFlag" text="Dismiss Flag" styleClass="btn-secondary" onAction="#handleDismissFlag"/>
+                </HBox>
+            </VBox>
+        </Tab>
+    </TabPane>
+</VBox>

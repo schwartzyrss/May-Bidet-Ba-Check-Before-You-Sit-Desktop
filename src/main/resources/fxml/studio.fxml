@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ph.maybidetba.controller.StudioController" spacing="18.0">
+
+    <!-- Left: Branded PNG Review Card Studio -->
+    <VBox styleClass="card" spacing="12.0" HBox.hgrow="ALWAYS">
+        <Label text="Branded Social Review Card (PNG Snapshot)" styleClass="card-title"/>
+        <Separator/>
+
+        <HBox spacing="10.0" alignment="CENTER_LEFT">
+            <Label text="Restroom:"/>
+            <ComboBox fx:id="cardRestroomCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        </HBox>
+
+        <TextField fx:id="cardQuoteField" promptText="Optional custom quote / verdict for the card..."/>
+
+        <!-- Snapshot Target Node -->
+        <VBox fx:id="socialCardPreview" styleClass="social-card" spacing="12.0" maxWidth="500.0">
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <Label text="MAY BIDET BA?" style="-fx-text-fill: #2DD4BF; -fx-font-size: 13px; -fx-font-weight: bold;"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="cardBadgeLabel" text="ELITE THRONE"
+                       style="-fx-background-color: #2DD4BF; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-padding: 4 10 4 10; -fx-background-radius: 12;"/>
+            </HBox>
+
+            <Label fx:id="cardVenueLabel" text="Select a Restroom"
+                   style="-fx-text-fill: #FFFFFF; -fx-font-size: 20px; -fx-font-weight: bold;" wrapText="true"/>
+            <Label fx:id="cardLocationLabel" text="Wing / Floor • City"
+                   style="-fx-text-fill: #CBD5E1; -fx-font-size: 13px;" wrapText="true"/>
+
+            <HBox spacing="16.0" alignment="CENTER_LEFT"
+                  style="-fx-background-color: rgba(255,255,255,0.10); -fx-background-radius: 10; -fx-padding: 12;">
+                <VBox alignment="CENTER">
+                    <Label fx:id="cardScoreLabel" text="0.00"
+                           style="-fx-text-fill: #FFFFFF; -fx-font-size: 28px; -fx-font-weight: bold;"/>
+                    <Label text="WEIGHTED" style="-fx-text-fill: #94A3B8; -fx-font-size: 10px;"/>
+                </VBox>
+                <Separator orientation="VERTICAL"/>
+                <VBox spacing="3.0">
+                    <Label fx:id="cardBidetLabel" text="Bidet: —" style="-fx-text-fill: #5EEAD4; -fx-font-weight: bold;"/>
+                    <Label fx:id="cardMetricsLabel" text="Poop: —  •  Clean: —  •  Pressure: —" style="-fx-text-fill: #E2E8F0; -fx-font-size: 12px;"/>
+                    <Label fx:id="cardAmenitiesLabel" text="PWD: —  •  Tissue: —  •  Fee: —" style="-fx-text-fill: #CBD5E1; -fx-font-size: 12px;"/>
+                </VBox>
+            </HBox>
+
+            <Label fx:id="cardQuoteLabel" text="&quot;Check before you sit.&quot;"
+                   style="-fx-text-fill: #F8FAFC; -fx-font-style: italic; -fx-font-size: 13px;" wrapText="true"/>
+            <Label text="May Bidet Ba? : Check Before You Sit Desktop"
+                   style="-fx-text-fill: #94A3B8; -fx-font-size: 10px;"/>
+        </VBox>
+
+        <Button text="Export Branded PNG Card" styleClass="btn-primary" onAction="#handleExportPng"/>
+    </VBox>
+
+    <!-- Right: Filtered PDF Guide Generator -->
+    <VBox styleClass="card" prefWidth="360.0" minWidth="330.0" spacing="12.0">
+        <Label text="Filtered PDF Field Guide (OpenPDF)" styleClass="card-title"/>
+        <Separator/>
+
+        <Label text="Filter by City / Venue (leave blank for all)"/>
+        <TextField fx:id="pdfCityFilterField" promptText="e.g., Makati, Taguig, NLEX"/>
+
+        <CheckBox fx:id="pdfWorkingBidetCheck" text="Working Bidet Only"/>
+        <CheckBox fx:id="pdfFreeOnlyCheck" text="Free Entry Only"/>
+        <CheckBox fx:id="pdfPwdOnlyCheck" text="PWD Accessible Only"/>
+
+        <Separator/>
+        <Label fx:id="pdfMatchCountLabel" text="Matching entries: 0" style="-fx-font-weight: bold; -fx-text-fill: #0F766E;"/>
+        <Region VBox.vgrow="ALWAYS"/>
+        <Button text="Export Filtered PDF Guide" styleClass="btn-primary" maxWidth="Infinity" onAction="#handleExportPdf"/>
+    </VBox>
+</HBox>

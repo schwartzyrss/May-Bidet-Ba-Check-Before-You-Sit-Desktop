@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="ph.maybidetba.controller.RestroomFormController"
+            fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;">
+    <VBox spacing="16.0">
+        <HBox spacing="16.0">
+            <!-- Venue Section -->
+            <VBox styleClass="card" spacing="10.0" HBox.hgrow="ALWAYS">
+                <Label fx:id="formModeTitle" text="1. Venue Information" styleClass="card-title"/>
+                <Separator/>
+
+                <fx:define>
+                    <ToggleGroup fx:id="venueModeGroup"/>
+                </fx:define>
+
+                <HBox spacing="16.0">
+                    <RadioButton fx:id="rbExistingVenue" text="Use Existing Venue" toggleGroup="$venueModeGroup" selected="true"/>
+                    <RadioButton fx:id="rbNewVenue" text="Register New Venue" toggleGroup="$venueModeGroup"/>
+                </HBox>
+
+                <VBox fx:id="existingVenueBox" spacing="6.0">
+                    <Label text="Select Venue"/>
+                    <ComboBox fx:id="existingVenueCombo" maxWidth="Infinity"/>
+                </VBox>
+
+                <VBox fx:id="newVenueBox" spacing="8.0" managed="false" visible="false">
+                    <GridPane hgap="10" vgap="8">
+                        <columnConstraints>
+                            <ColumnConstraints prefWidth="130"/>
+                            <ColumnConstraints hgrow="ALWAYS"/>
+                        </columnConstraints>
+
+                        <Label text="Venue Name *" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <TextField fx:id="venueNameField" promptText="e.g., SM Aura Premier" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                        <Label text="Category *" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="venueCategoryCombo" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                        <Label text="City / Municipality *" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <TextField fx:id="venueCityField" promptText="e.g., Taguig" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                        <Label text="Province / Region *" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <TextField fx:id="venueProvinceField" promptText="e.g., Metro Manila" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+                        <Label text="Address Notes" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                        <TextField fx:id="venueAddressField" promptText="Street, Barangay, or Expressway Km" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                    </GridPane>
+
+                    <HBox spacing="10.0" alignment="CENTER_LEFT">
+                        <Button text="Check Duplicate Venue" styleClass="btn-secondary" onAction="#handleCheckDuplicate"/>
+                        <Label fx:id="duplicateWarningLabel" text="" wrapText="true" style="-fx-font-weight: bold;"/>
+                    </HBox>
+                </VBox>
+            </VBox>
+
+            <!-- Photo Attachment -->
+            <VBox styleClass="card" prefWidth="300.0" spacing="10.0">
+                <Label text="Local Photo Attachment" styleClass="card-title"/>
+                <Separator/>
+                <ImageView fx:id="photoPreview" fitWidth="260.0" fitHeight="160.0" preserveRatio="true"/>
+                <Label fx:id="photoPathLabel" text="No photo attached" wrapText="true" style="-fx-text-fill: #64748B; -fx-font-size: 11px;"/>
+                <HBox spacing="8.0">
+                    <Button text="Attach Photo..." styleClass="btn-secondary" onAction="#handleAttachPhoto"/>
+                    <Button text="Clear" styleClass="btn-secondary" onAction="#handleClearPhoto"/>
+                </HBox>
+            </VBox>
+        </HBox>
+
+        <!-- Restroom Details Section -->
+        <VBox styleClass="card" spacing="12.0">
+            <Label text="2. Comfort Room Details" styleClass="card-title"/>
+            <Separator/>
+            <GridPane hgap="12" vgap="10">
+                <columnConstraints>
+                    <ColumnConstraints prefWidth="130"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                    <ColumnConstraints prefWidth="130"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+
+                <Label text="Building / Wing" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                <TextField fx:id="buildingWingField" promptText="e.g., Bldg. A, Gateway 2" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                <Label text="Floor Level *" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                <TextField fx:id="floorField" promptText="e.g., 2F, Ground, Basement" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+
+                <Label text="Landmark Hint *" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                <TextField fx:id="landmarkField" promptText="e.g., Beside Coco Milk Tea" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                <Label text="Gender Access *" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                <ComboBox fx:id="genderAccessCombo" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+
+                <Label text="Bidet Status *" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                <ComboBox fx:id="bidetStatusCombo" maxWidth="Infinity" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                <Label text="Bidet Type" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+                <ComboBox fx:id="bidetTypeCombo" maxWidth="Infinity" GridPane.rowIndex="2" GridPane.columnIndex="3"/>
+
+                <Label text="Access Fee (PHP)" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                <HBox spacing="10" alignment="CENTER_LEFT" GridPane.rowIndex="3" GridPane.columnIndex="1">
+                    <CheckBox fx:id="freeCheck" text="Free Entry" selected="true"/>
+                    <TextField fx:id="feeField" promptText="0.00" prefWidth="90.0" disable="true"/>
+                </HBox>
+            </GridPane>
+
+            <HBox spacing="20.0">
+                <CheckBox fx:id="pwdCheck" text="PWD Accessible"/>
+                <CheckBox fx:id="tissueCheck" text="Has Tissue"/>
+                <CheckBox fx:id="soapCheck" text="Has Soap" selected="true"/>
+                <CheckBox fx:id="lockCheck" text="Working Lock" selected="true"/>
+                <CheckBox fx:id="airconCheck" text="Air-Conditioned"/>
+            </HBox>
+
+            <HBox spacing="12.0" alignment="CENTER_RIGHT">
+                <Button text="Reset Form" styleClass="btn-secondary" onAction="#handleReset"/>
+                <Button fx:id="saveButton" text="Submit Restroom" styleClass="btn-primary" onAction="#handleSave"/>
+            </HBox>
+        </VBox>
+    </VBox>
+</ScrollPane>

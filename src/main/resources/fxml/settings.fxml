@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ph.maybidetba.controller.SettingsController" spacing="16.0">
+
+    <HBox spacing="16.0">
+        <!-- SQLite Backup & Restore -->
+        <VBox styleClass="card" spacing="10.0" HBox.hgrow="ALWAYS">
+            <Label text="SQLite Database Backup &amp; Restore" styleClass="card-title"/>
+            <Separator/>
+            <Label fx:id="dbPathLabel" text="Database: ./data/maybidetba.db" style="-fx-text-fill: #475569;"/>
+            <HBox spacing="10.0">
+                <Button text="Backup SQLite (.db)..." styleClass="btn-primary" onAction="#handleBackupDb"/>
+                <Button text="Restore SQLite (.db)..." styleClass="btn-warning" onAction="#handleRestoreDb"/>
+            </HBox>
+        </VBox>
+
+        <!-- CSV Export & Maintenance -->
+        <VBox styleClass="card" spacing="10.0" HBox.hgrow="ALWAYS">
+            <Label text="CSV Export &amp; Freshness Maintenance" styleClass="card-title"/>
+            <Separator/>
+            <Label text="Export all venues &amp; restrooms to CSV or run the 180-day freshness sweep manually."
+                   style="-fx-text-fill: #475569;" wrapText="true"/>
+            <HBox spacing="10.0">
+                <Button text="Export All to CSV..." styleClass="btn-primary" onAction="#handleExportCsv"/>
+                <Button text="Run 180-Day Freshness Sweep" styleClass="btn-secondary" onAction="#handleRunFreshness"/>
+            </HBox>
+        </VBox>
+    </HBox>
+
+    <!-- Audit Logs -->
+    <VBox styleClass="card" spacing="10.0" VBox.vgrow="ALWAYS">
+        <HBox alignment="CENTER_LEFT">
+            <Label text="System Audit Logs (Latest 100)" styleClass="card-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Refresh Logs" styleClass="btn-secondary" onAction="#handleRefreshLogs"/>
+        </HBox>
+        <TableView fx:id="auditTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="colAuditTime" text="Timestamp" prefWidth="150"/>
+                <TableColumn fx:id="colAuditActor" text="Actor" prefWidth="180"/>
+                <TableColumn fx:id="colAuditAction" text="Action" prefWidth="160"/>
+                <TableColumn fx:id="colAuditEntity" text="Entity" prefWidth="120"/>
+                <TableColumn fx:id="colAuditDetails" text="Details" prefWidth="360"/>
+            </columns>
+        </TableView>
+    </VBox>
+</VBox>

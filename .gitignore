@@ -1,0 +1,19 @@
+# Maven build output
+target/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Runtime SQLite database files (auto-created on startup)
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
