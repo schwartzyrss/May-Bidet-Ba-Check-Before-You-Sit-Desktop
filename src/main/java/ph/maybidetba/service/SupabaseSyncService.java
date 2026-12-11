@@ -774,11 +774,12 @@ public class SupabaseSyncService {
     }
 
     public Map<String, Object> buildVenuePayload(Venue v) {
+        String normalizedCity = normalizeCityForCloud(v.cityMunicipality());
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("canonical_key", buildCanonicalKey(v.name(), v.cityMunicipality()));
+        body.put("canonical_key", buildCanonicalKey(v.name(), normalizedCity));
         body.put("name", v.name());
         body.put("category", mapCategoryToSupabase(v.category()));
-        body.put("city", v.cityMunicipality());
+        body.put("city", normalizedCity);
         body.put("province_or_region", v.provinceRegion());
         body.put("address", v.addressNotes() != null && !v.addressNotes().isBlank() ? v.addressNotes() : null);
         body.put("latitude", v.latitude());
@@ -999,8 +1000,18 @@ public class SupabaseSyncService {
         }
     }
 
+    private static String normalizeCityForCloud(String city) {
+        if (city == null) return null;
+        String trimmed = city.trim();
+        if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("unspecified")) {
+            return null;
+        }
+        return trimmed;
+    }
+
     public static String buildCanonicalKey(String venueName, String city) {
-        String raw = (venueName != null ? venueName : "") + " " + (city != null ? city : "");
+        String effectiveCity = normalizeCityForCloud(city);
+        String raw = (venueName != null ? venueName : "") + (effectiveCity != null ? " " + effectiveCity : "");
         String ascii = Normalizer.normalize(raw, Normalizer.Form.NFKD).replaceAll("\\p{M}", "");
         return ascii.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
     }

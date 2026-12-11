@@ -450,11 +450,13 @@ export async function createRestroomEntry(payload) {
   const { url, pubKey } = getSupabaseConfig();
   const headers = buildHeaders(pubKey, true);
 
+  const cleanCity = (payload.city || "").trim();
+  const cloudCity = !cleanCity || cleanCity.toLowerCase() === "unspecified" ? null : cleanCity;
   const venueBody = [{
-    canonical_key: slugify(`${payload.venue_name} ${payload.city}`),
+    canonical_key: slugify(`${payload.venue_name} ${cloudCity || ""}`),
     name: payload.venue_name,
     category: payload.venue_category === "EXPRESSWAY" ? "GAS_STATION" : payload.venue_category,
-    city: payload.city,
+    city: cloudCity,
     province_or_region: payload.province,
     address: payload.address || null,
     latitude: payload.latitude ?? null,

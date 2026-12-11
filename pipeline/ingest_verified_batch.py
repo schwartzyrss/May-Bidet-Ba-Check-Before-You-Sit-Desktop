@@ -61,7 +61,10 @@ def load_batch(batch_path: Path) -> list[dict[str, Any]]:
             item["post_hash"] = item.get("post_hash") or compute_post_hash(
                 item["source_url"], item["raw_text"]
             )
-            item["canonical_key"] = slugify(f"{item['venue_name']} {item.get('city') or ''}")
+            raw_city = (item.get("city") or "").strip()
+            clean_city = None if not raw_city or raw_city.lower() == "unspecified" else raw_city
+            item["city"] = clean_city
+            item["canonical_key"] = slugify(f"{item['venue_name']} {clean_city or ''}")
             records.append(item)
     return records
 

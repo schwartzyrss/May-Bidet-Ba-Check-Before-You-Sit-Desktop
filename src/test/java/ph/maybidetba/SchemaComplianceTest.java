@@ -198,4 +198,28 @@ class SchemaComplianceTest {
         assertNull(ph.maybidetba.util.DateTimeUtil.fromIso(null));
         assertNull(ph.maybidetba.util.DateTimeUtil.fromIso("   "));
     }
+
+    @Test
+    void canonicalKeyAndVenuePayloadIgnoreUnspecifiedCityPlaceholder() {
+        assertEquals(
+                "yellow-cab-drive-and-dine-nlex",
+                SupabaseSyncService.buildCanonicalKey("Yellow Cab Drive and Dine NLEX", "Unspecified")
+        );
+        assertEquals(
+                SupabaseSyncService.buildCanonicalKey("Yellow Cab Drive and Dine NLEX", null),
+                SupabaseSyncService.buildCanonicalKey("Yellow Cab Drive and Dine NLEX", "  unspecified ")
+        );
+        assertEquals(
+                "sm-megamall-mandaluyong",
+                SupabaseSyncService.buildCanonicalKey("SM Megamall", "Mandaluyong")
+        );
+
+        DatabaseManager db = new DatabaseManager(tempDir.resolve("canonical_key.db"));
+        AppContext ctx = new AppContext(db);
+        Venue v = new Venue(1, "Yellow Cab Drive and Dine NLEX", "RESTAURANT",
+                "Unspecified", "Philippines", "NLEX Drive and Dine", null, null);
+        Map<String, Object> payload = ctx.getSupabaseSyncService().buildVenuePayload(v);
+        assertEquals("yellow-cab-drive-and-dine-nlex", payload.get("canonical_key"));
+        assertNull(payload.get("city"));
+    }
 }

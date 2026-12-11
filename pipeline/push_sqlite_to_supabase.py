@@ -121,14 +121,16 @@ def push_sqlite_to_supabase(db_path: Path = DEFAULT_SQLITE_DB, dry_run: bool = F
     venue_rows = []
     venue_key_by_local_id: dict[int, str] = {}
     for v in snap["venues"]:
-        ck = slugify(f"{v['name']} {v['city_municipality']}")
+        raw_city = (v.get("city_municipality") or "").strip()
+        cloud_city = None if not raw_city or raw_city.lower() == "unspecified" else raw_city
+        ck = slugify(f"{v['name']} {cloud_city or ''}")
         venue_key_by_local_id[v["id"]] = ck
         venue_rows.append(
             {
                 "canonical_key": ck,
                 "name": v["name"],
                 "category": map_category(v.get("category")),
-                "city": v.get("city_municipality"),
+                "city": cloud_city,
                 "province_or_region": v.get("province_region"),
                 "address": v.get("address_notes") or None,
                 "latitude": v.get("latitude"),
