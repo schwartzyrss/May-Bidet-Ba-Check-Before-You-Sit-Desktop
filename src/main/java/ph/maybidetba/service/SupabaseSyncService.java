@@ -1119,7 +1119,7 @@ public class SupabaseSyncService {
         if (rawType != null && !rawType.isBlank()) {
             try { return BidetType.valueOf(rawType.toUpperCase()); } catch (IllegalArgumentException ignored) {}
         }
-        return status == BidetStatus.NONE ? BidetType.NONE : BidetType.STAINLESS_SPRAY;
+        return status == BidetStatus.NONE ? BidetType.NONE : null;
     }
 
     private VerificationStatus mapVerificationFromSupabase(String raw) {

@@ -158,7 +158,13 @@ public class RestroomDao {
             ps.setString(4, r.landmarkHint().trim());
             ps.setString(5, r.genderAccess().name());
             ps.setString(6, r.bidetStatus().name());
-            ps.setString(7, r.bidetType() != null ? r.bidetType().name() : BidetType.NONE.name());
+            if (r.bidetType() != null) {
+                ps.setString(7, r.bidetType().name());
+            } else if (r.bidetStatus() == BidetStatus.NONE) {
+                ps.setString(7, BidetType.NONE.name());
+            } else {
+                ps.setNull(7, Types.VARCHAR);
+            }
             ps.setDouble(8, r.accessFeePhp());
             ps.setInt(9, r.hasTissue() ? 1 : 0);
             ps.setInt(10, r.hasSoap() ? 1 : 0);
@@ -196,7 +202,13 @@ public class RestroomDao {
             ps.setString(4, r.landmarkHint().trim());
             ps.setString(5, r.genderAccess().name());
             ps.setString(6, r.bidetStatus().name());
-            ps.setString(7, r.bidetType() != null ? r.bidetType().name() : BidetType.NONE.name());
+            if (r.bidetType() != null) {
+                ps.setString(7, r.bidetType().name());
+            } else if (r.bidetStatus() == BidetStatus.NONE) {
+                ps.setString(7, BidetType.NONE.name());
+            } else {
+                ps.setNull(7, Types.VARCHAR);
+            }
             ps.setDouble(8, r.accessFeePhp());
             ps.setInt(9, r.hasTissue() ? 1 : 0);
             ps.setInt(10, r.hasSoap() ? 1 : 0);
@@ -328,7 +340,9 @@ public class RestroomDao {
         Long createdByObj = rs.wasNull() ? null : createdByVal;
         BidetStatus bidetStatus = BidetStatus.valueOf(rs.getString("bidet_status"));
         String bTypeRaw = rs.getString("bidet_type");
-        BidetType bidetType = bTypeRaw != null ? BidetType.valueOf(bTypeRaw) : BidetType.NONE;
+        BidetType bidetType = bTypeRaw != null
+                ? BidetType.valueOf(bTypeRaw)
+                : (bidetStatus == BidetStatus.NONE ? BidetType.NONE : null);
 
         double avgPoop = round2(rs.getDouble("avg_poopability"));
         double avgClean = round2(rs.getDouble("avg_cleanliness"));
