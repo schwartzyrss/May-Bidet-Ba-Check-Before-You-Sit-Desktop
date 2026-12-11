@@ -36,6 +36,7 @@ public class RestroomService {
     private final RestroomDao restroomDao;
     private final ReviewDao reviewDao;
     private final AuditLogDao auditLogDao;
+    private SupabaseSyncService supabaseSyncService;
 
     public RestroomService(VenueDao venueDao, RestroomDao restroomDao,
                            ReviewDao reviewDao, AuditLogDao auditLogDao) {
@@ -43,6 +44,10 @@ public class RestroomService {
         this.restroomDao = restroomDao;
         this.reviewDao = reviewDao;
         this.auditLogDao = auditLogDao;
+    }
+
+    public void setSupabaseSyncService(SupabaseSyncService supabaseSyncService) {
+        this.supabaseSyncService = supabaseSyncService;
     }
 
     public List<Venue> findAllVenues() throws SQLException {
@@ -84,7 +89,11 @@ public class RestroomService {
                 ValidationUtil.isBlank(category) ? "OTHER" : category.trim(),
                 cityMunicipality.trim(), provinceRegion.trim(),
                 ValidationUtil.safeTrim(addressNotes), null, null);
-        return venueDao.insert(v);
+        Venue saved = venueDao.insert(v);
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveVenueAsync(saved);
+        }
+        return saved;
     }
 
     public List<Restroom> findAll() throws SQLException {
@@ -121,6 +130,9 @@ public class RestroomService {
         restroomDao.updateVerificationStatus(restroomId, nextStatus, now);
         logAudit(actor, "CONFIRM_WORKING", "restrooms", restroomId,
                 "Quick check-in confirmed restroom #" + restroomId + " is still working.");
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveRestroomAsync(restroomId);
+        }
         return restroomDao.findById(restroomId).orElse(existing);
     }
 
@@ -154,6 +166,9 @@ public class RestroomService {
         Restroom saved = restroomDao.insert(toInsert);
         logAudit(actor, "SUBMIT_RESTROOM", "restrooms", saved.id(),
                 "Submitted restroom '" + saved.floorLevel() + " - " + saved.landmarkHint() + "' (" + initialStatus + ")");
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveRestroomAsync(saved.id());
+        }
         return saved;
     }
 
@@ -180,6 +195,9 @@ public class RestroomService {
         restroomDao.update(updated);
         logAudit(actor, "UPDATE_RESTROOM", "restrooms", existing.id(),
                 "Updated restroom #" + existing.id());
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveRestroomAsync(existing.id());
+        }
         return restroomDao.findById(existing.id()).orElse(updated);
     }
 
@@ -212,6 +230,9 @@ public class RestroomService {
         logAudit(actor, "SUBMIT_REVIEW", "reviews", saved.id(),
                 "Review on restroom #" + restroomId + " (Poop=" + poopabilityRating
                         + ", Clean=" + cleanlinessRating + ", Pressure=" + waterPressureRating + ")");
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveReviewAsync(restroomId, saved);
+        }
         return saved;
     }
 

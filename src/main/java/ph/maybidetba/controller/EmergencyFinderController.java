@@ -362,6 +362,7 @@ public class EmergencyFinderController implements ViewController {
         }
         try {
             boolean nowFav = context.getFavoriteDao().toggle(current.id(), r.id());
+            context.getSupabaseSyncService().autoSaveFavoriteAsync(current.username(), r.id(), nowFav);
             if (nowFav) {
                 favoriteIds.add(r.id());
                 shell.setStatus("Starred " + r.venueName() + " in Favorites.");

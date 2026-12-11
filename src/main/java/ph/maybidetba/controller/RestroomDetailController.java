@@ -346,6 +346,7 @@ public class RestroomDetailController implements ViewController {
         }
         try {
             boolean nowFav = context.getFavoriteDao().toggle(current.id(), currentRestroom.id());
+            context.getSupabaseSyncService().autoSaveFavoriteAsync(current.username(), currentRestroom.id(), nowFav);
             refreshFavoriteButton();
             shell.setStatus(nowFav
                     ? "Starred " + currentRestroom.venueName() + " in Favorites."

@@ -26,11 +26,16 @@ public class ModerationService {
     private final RestroomDao restroomDao;
     private final StatusReportDao statusReportDao;
     private final AuditLogDao auditLogDao;
+    private SupabaseSyncService supabaseSyncService;
 
     public ModerationService(RestroomDao restroomDao, StatusReportDao statusReportDao, AuditLogDao auditLogDao) {
         this.restroomDao = restroomDao;
         this.statusReportDao = statusReportDao;
         this.auditLogDao = auditLogDao;
+    }
+
+    public void setSupabaseSyncService(SupabaseSyncService supabaseSyncService) {
+        this.supabaseSyncService = supabaseSyncService;
     }
 
     public List<Restroom> getPendingSubmissions() throws SQLException {
@@ -86,6 +91,10 @@ public class ModerationService {
                 }
             }
         }
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveStatusReportAsync(restroomId, saved);
+            supabaseSyncService.autoSaveRestroomAsync(restroomId);
+        }
         return saved;
     }
 
@@ -93,6 +102,9 @@ public class ModerationService {
         requireModerator(actor);
         restroomDao.updateVerificationStatus(restroomId, VerificationStatus.VERIFIED, LocalDateTime.now());
         logAudit(actor, "APPROVE_RESTROOM", "restrooms", restroomId, "Verified restroom submission.");
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveRestroomAsync(restroomId);
+        }
     }
 
     public void archiveRestroom(long restroomId, User actor, String reason) throws SQLException {
@@ -100,6 +112,9 @@ public class ModerationService {
         restroomDao.updateVerificationStatus(restroomId, VerificationStatus.ARCHIVED, null);
         logAudit(actor, "ARCHIVE_RESTROOM", "restrooms", restroomId,
                 "Archived restroom submission. Reason: " + (reason != null ? reason : "N/A"));
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveRestroomAsync(restroomId);
+        }
     }
 
     public void resolveFlag(long reportId, long restroomId, FlagStatus resolutionStatus,
@@ -122,6 +137,9 @@ public class ModerationService {
         logAudit(actor, "RESOLVE_FLAG", "status_reports", reportId,
                 "Restroom #" + restroomId + " flag marked " + resolutionStatus.name()
                         + (note != null && !note.isBlank() ? " (" + note + ")" : ""));
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveRestroomAsync(restroomId);
+        }
     }
 
     private void requireModerator(User actor) {

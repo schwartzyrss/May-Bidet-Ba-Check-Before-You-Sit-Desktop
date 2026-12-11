@@ -57,7 +57,10 @@ public class AppContext {
         this.pdfGuideService = new PdfGuideService();
         this.dataManagerService = new DataManagerService(databaseManager);
         this.demoSeedService = new DemoSeedService(restroomService, moderationService, restroomDao, userDao);
-        this.supabaseSyncService = new SupabaseSyncService(venueDao, restroomDao, auditLogDao);
+        this.supabaseSyncService = new SupabaseSyncService(
+                venueDao, restroomDao, reviewDao, statusReportDao, favoriteDao, userDao, auditLogDao, appPreferences);
+        this.restroomService.setSupabaseSyncService(this.supabaseSyncService);
+        this.moderationService.setSupabaseSyncService(this.supabaseSyncService);
     }
 
     public DatabaseManager getDatabaseManager() { return databaseManager; }

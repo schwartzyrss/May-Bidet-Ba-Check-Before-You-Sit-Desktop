@@ -23,6 +23,7 @@ import java.util.List;
 public class SettingsController implements ViewController {
 
     @FXML private Label dbPathLabel;
+    @FXML private Label autoSavePill;
     @FXML private TextField supabaseUrlField;
     @FXML private TextField supabasePubKeyField;
     @FXML private Button btnSyncSupabase;
@@ -46,6 +47,7 @@ public class SettingsController implements ViewController {
         dbPathLabel.setText("Database: " + context.getDatabaseManager().getDbFilePath().toAbsolutePath());
         supabaseUrlField.setText(context.getAppPreferences().getSupabaseUrl());
         supabasePubKeyField.setText(context.getAppPreferences().getSupabasePublishableKey());
+        refreshAutoSaveBadge();
 
         colAuditTime.setCellValueFactory(d -> new SimpleStringProperty(DateTimeUtil.formatDisplay(d.getValue().createdAt())));
         colAuditActor.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().actorName()));
@@ -58,6 +60,20 @@ public class SettingsController implements ViewController {
     @Override
     public void onShow() {
         loadAuditLogs();
+        refreshAutoSaveBadge();
+    }
+
+    private void refreshAutoSaveBadge() {
+        if (context.getSupabaseSyncService().isConfigured()) {
+            autoSavePill.setText("Auto-Save ON");
+            autoSavePill.getStyleClass().setAll("pill", "pill-bidet-ok");
+            if (syncStatusLabel.getText().startsWith("Set SUPABASE")) {
+                syncStatusLabel.setText("Connected to " + context.getAppPreferences().getSupabaseUrl());
+            }
+        } else {
+            autoSavePill.setText("Auto-Save: Needs Key");
+            autoSavePill.getStyleClass().setAll("pill", "pill-amber");
+        }
     }
 
     private void loadAuditLogs() {
@@ -76,31 +92,33 @@ public class SettingsController implements ViewController {
             context.getSupabaseSyncService().validateReadOnlyCredentials(url, pubKey);
             context.getAppPreferences().setSupabaseUrl(url);
             context.getAppPreferences().setSupabasePublishableKey(pubKey);
+            refreshAutoSaveBadge();
+            shell.refreshCloudStatusIndicator();
         } catch (Exception ex) {
             AlertUtil.showError("Supabase Configuration Error", ex.getMessage());
             return;
         }
 
         btnSyncSupabase.setDisable(true);
-        syncStatusLabel.setText("Syncing from Supabase...");
+        syncStatusLabel.setText("Running full two-way sync (Pull + Push)...");
 
-        Task<SupabaseSyncService.SyncResult> task = new Task<>() {
+        Task<SupabaseSyncService.FullSyncResult> task = new Task<>() {
             @Override
-            protected SupabaseSyncService.SyncResult call() throws Exception {
-                return context.getSupabaseSyncService().syncFromSupabase(
+            protected SupabaseSyncService.FullSyncResult call() throws Exception {
+                return context.getSupabaseSyncService().fullSync(
                         url, pubKey, context.getSessionContext().getCurrentUser());
             }
         };
 
         task.setOnSucceeded(ev -> {
             btnSyncSupabase.setDisable(false);
-            SupabaseSyncService.SyncResult res = task.getValue();
-            String msg = String.format("Synced %d imported (%d new venues, %d already local)",
-                    res.restroomsImported(), res.venuesCreated(), res.skippedDuplicates());
+            SupabaseSyncService.FullSyncResult res = task.getValue();
+            String msg = res.toSummary();
             syncStatusLabel.setText(msg);
             loadAuditLogs();
             shell.refreshQueueBadge();
-            shell.setStatus("Supabase sync complete: " + msg);
+            shell.refreshCloudStatusIndicator();
+            shell.setStatus("Full Supabase sync complete: " + msg);
         });
 
         task.setOnFailed(ev -> {

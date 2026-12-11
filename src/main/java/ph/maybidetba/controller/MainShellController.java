@@ -3,6 +3,8 @@ package ph.maybidetba.controller;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
 import javafx.animation.SequentialTransition;
+import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
@@ -25,6 +27,7 @@ import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.User;
+import ph.maybidetba.service.SupabaseSyncService;
 import ph.maybidetba.util.UiIcons;
 
 import java.io.IOException;
@@ -68,6 +71,7 @@ public class MainShellController {
     @FXML private Button navSettings;
 
     @FXML private HBox sidebarDbPill;
+    @FXML private Label sidebarDbTitleLabel;
     @FXML private Label sidebarDbLabel;
 
     @FXML private Label headerTitleLabel;
@@ -109,7 +113,11 @@ public class MainShellController {
 
         Path dbPath = context.getDatabaseManager().getDbFilePath();
         sidebarDbLabel.setText(dbPath.getFileName() != null ? dbPath.getFileName().toString() : dbPath.toString());
-        Tooltip.install(sidebarDbPill, new Tooltip("SQLite database path:\n" + dbPath.toAbsolutePath()));
+        Tooltip.install(sidebarDbPill, new Tooltip(
+                "Local SQLite: " + dbPath.toAbsolutePath() + "\nSupabase: " + context.getAppPreferences().getSupabaseUrl()));
+        refreshCloudStatusIndicator();
+        context.getSupabaseSyncService().setSyncStatusListener(msg ->
+                Platform.runLater(() -> sidebarDbLabel.setText(msg)));
 
         configureAccountSwitcher();
         loadUsersIntoSwitcher();
@@ -137,6 +145,56 @@ public class MainShellController {
         if (seededDemo) {
             setStatus("Demo Philippine mall & expressway entries loaded.");
         }
+
+        triggerStartupCloudSync();
+    }
+
+    public void refreshCloudStatusIndicator() {
+        if (context.getSupabaseSyncService().isConfigured()) {
+            sidebarDbTitleLabel.setText("Supabase + SQLite");
+            sidebarDbLabel.setText("Auto-save ON");
+        } else {
+            sidebarDbTitleLabel.setText("Local SQLite Ready");
+            Path dbPath = context.getDatabaseManager().getDbFilePath();
+            sidebarDbLabel.setText(dbPath.getFileName() != null ? dbPath.getFileName().toString() : dbPath.toString());
+        }
+    }
+
+    private void triggerStartupCloudSync() {
+        if (!context.getSupabaseSyncService().isConfigured()) {
+            return;
+        }
+        String url = context.getAppPreferences().getSupabaseUrl();
+        String pubKey = context.getAppPreferences().getSupabasePublishableKey();
+        sidebarDbLabel.setText("Syncing cloud...");
+
+        Task<SupabaseSyncService.FullSyncResult> syncTask = new Task<>() {
+            @Override
+            protected SupabaseSyncService.FullSyncResult call() throws Exception {
+                return context.getSupabaseSyncService().fullSync(
+                        url, pubKey, context.getSessionContext().getCurrentUser());
+            }
+        };
+        syncTask.setOnSucceeded(ev -> {
+            SupabaseSyncService.FullSyncResult res = syncTask.getValue();
+            sidebarDbTitleLabel.setText("Supabase + SQLite");
+            sidebarDbLabel.setText("Synced · Auto-save ON");
+            refreshQueueBadge();
+            ViewController active = getActiveController();
+            if (active != null) {
+                active.onShow();
+            }
+            if (res.pulledRestrooms() > 0 || res.pushedRestrooms() > 0) {
+                setStatus("Cloud sync ready: " + res.toSummary());
+            }
+        });
+        syncTask.setOnFailed(ev -> {
+            sidebarDbTitleLabel.setText("Local SQLite Ready");
+            sidebarDbLabel.setText("Cloud offline (retry in Settings)");
+        });
+        Thread t = new Thread(syncTask, "supabase-startup-sync");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void setupSidebarIconsAndTooltips() {

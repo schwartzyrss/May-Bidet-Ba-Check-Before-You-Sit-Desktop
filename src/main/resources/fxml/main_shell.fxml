@@ -53,11 +53,11 @@
         <Region VBox.vgrow="ALWAYS"/>
         <Separator styleClass="sidebar-divider"/>
 
-        <!-- Compact Database Status Indicator -->
+        <!-- Compact Database & Cloud Sync Status Indicator -->
         <HBox fx:id="sidebarDbPill" styleClass="sidebar-db-pill">
             <Circle radius="4.0" styleClass="sidebar-db-dot"/>
             <VBox spacing="1.0" HBox.hgrow="ALWAYS">
-                <Label text="Local SQLite Ready" styleClass="sidebar-db-title"/>
+                <Label fx:id="sidebarDbTitleLabel" text="Local SQLite Ready" styleClass="sidebar-db-title"/>
                 <Label fx:id="sidebarDbLabel" text="maybidetba.db" styleClass="sidebar-db-meta"/>
             </VBox>
         </HBox>

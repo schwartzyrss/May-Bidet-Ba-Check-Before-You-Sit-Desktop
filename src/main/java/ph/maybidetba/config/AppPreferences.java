@@ -52,12 +52,15 @@ public final class AppPreferences {
         }
     }
 
+    public static final String DEFAULT_SUPABASE_URL = "https://rhcglsyxklgsddbjecrk.supabase.co";
+
     public String getSupabaseUrl() {
-        String env = System.getenv("SUPABASE_URL");
-        if (env != null && !env.isBlank()) {
-            return env.trim();
+        String env = EnvLoader.get("SUPABASE_URL");
+        if (!env.isBlank()) {
+            return env;
         }
-        return prefs.get(KEY_SUPABASE_URL, "");
+        String saved = prefs.get(KEY_SUPABASE_URL, "");
+        return saved.isBlank() ? DEFAULT_SUPABASE_URL : saved;
     }
 
     public void setSupabaseUrl(String url) {
@@ -65,9 +68,9 @@ public final class AppPreferences {
     }
 
     public String getSupabasePublishableKey() {
-        String env = System.getenv("SUPABASE_PUBLISHABLE_KEY");
-        if (env != null && !env.isBlank()) {
-            return env.trim();
+        String env = EnvLoader.get("SUPABASE_PUBLISHABLE_KEY");
+        if (!env.isBlank()) {
+            return env;
         }
         return prefs.get(KEY_SUPABASE_PUB_KEY, "");
     }
