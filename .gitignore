@@ -17,3 +17,16 @@ data/*.db-wal
 *.log
 .DS_Store
 Thumbs.db
+
+# Environment secrets (NEVER commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Python pipeline caches & virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+

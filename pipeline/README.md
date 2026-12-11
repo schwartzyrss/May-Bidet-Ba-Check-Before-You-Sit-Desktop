@@ -1,0 +1,52 @@
+# May Bidet Ba? Verified Ingestion Pipeline (Facebook -> Supabase)
+
+Reproducible data ingestion pipeline from public posts on `https://www.facebook.com/maybidetba` into Supabase (PostgreSQL) with strict zero-fabrication, provenance, secret hygiene, and idempotency guarantees.
+
+## Setup
+
+1. Install Python dependencies (Python 3.11+):
+   ```powershell
+   python -m pip install -r pipeline/requirements.txt
+   ```
+2. Apply the Supabase PostgreSQL schema & RLS migration in your Supabase SQL Editor or CLI:
+   - `supabase/migrations/001_maybidetba_schema.sql`
+3. Copy `.env.example` to `.env` (never commit `.env`) and fill in:
+   - `SUPABASE_URL`
+   - `SUPABASE_SECRET_KEY` (`sb_secret_...` — **ingestion scripts only**)
+   - `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` — **client/desktop app read-only queries only**)
+
+## Running the Pipeline
+
+### End-to-End Orchestrator
+```powershell
+python -m pipeline.run_pipeline --dry-run
+```
+Remove `--dry-run` to upsert into your live Supabase database.
+
+### Running Individual Stages
+
+1. **Stage 1 — Collect Raw Posts (`./data/raw/posts_raw.jsonl`)**
+   ```powershell
+   python -m pipeline.collect_posts
+   ```
+   - Checks `./data/raw/` first for local dumps (`.html`, `.json`, `.jsonl`, `.csv`, `.txt`).
+   - If none exist, attempts a polite, rate-limited public fetch of `https://www.facebook.com/maybidetba`.
+   - If Facebook serves a login wall, rate limit, or CAPTCHA, Stage 1 stops cleanly and prints manual export instructions. Once you drop local dump files into `./data/raw/`, re-run with `--offline-only`.
+
+2. **Stage 2 — Parse Taglish/English & Filter Noise (`./data/processed/`)**
+   ```powershell
+   python -m pipeline.parse_posts
+   ```
+   - Outputs `./data/processed/locations_normalized.json` and `./data/processed/skipped_posts.json`.
+
+3. **Stage 4 — Idempotent Supabase Upsert**
+   ```powershell
+   python -m pipeline.seed_supabase --dry-run
+   python -m pipeline.seed_supabase
+   ```
+   - Safely upserts `venues`, `restrooms`, and `source_posts` on their unique constraints without creating duplicates, while preserving multiple dated reports per restroom.
+
+## Tests
+```powershell
+python -m unittest discover -s pipeline/tests -v
+```
