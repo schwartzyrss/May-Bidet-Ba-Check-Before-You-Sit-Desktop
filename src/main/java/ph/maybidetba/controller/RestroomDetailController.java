@@ -53,6 +53,8 @@ public class RestroomDetailController implements ViewController {
     @FXML private Label breakdownLabel;
     @FXML private ImageView photoPreview;
     @FXML private VBox reviewsContainer;
+    @FXML private VBox guestReviewCallout;
+    @FXML private VBox reviewFormBox;
 
     @FXML private Label poopLabel;
     @FXML private Slider poopSlider;
@@ -95,6 +97,7 @@ public class RestroomDetailController implements ViewController {
 
     @Override
     public void onShow() {
+        applyRoleRestrictions();
         try {
             updatingSelector = true;
             List<Restroom> all = context.getRestroomService().findAll();
@@ -383,6 +386,28 @@ public class RestroomDetailController implements ViewController {
         } catch (Exception e) {
             AlertUtil.showError("Check-In Error", e.getMessage());
         }
+    }
+
+    private void applyRoleRestrictions() {
+        boolean canContrib = context.getSessionContext().canContribute();
+        btnFavoriteThis.setVisible(canContrib);
+        btnFavoriteThis.setManaged(canContrib);
+        btnStillWorking.setVisible(canContrib);
+        btnStillWorking.setManaged(canContrib);
+        btnEditThis.setVisible(canContrib);
+        btnEditThis.setManaged(canContrib);
+        btnFlagIssue.setVisible(canContrib);
+        btnFlagIssue.setManaged(canContrib);
+
+        reviewFormBox.setVisible(canContrib);
+        reviewFormBox.setManaged(canContrib);
+        guestReviewCallout.setVisible(!canContrib);
+        guestReviewCallout.setManaged(!canContrib);
+    }
+
+    @FXML
+    private void handleSignInPrompt() {
+        shell.requestSignInOrOut();
     }
 
     @FXML

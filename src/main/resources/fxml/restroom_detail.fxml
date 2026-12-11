@@ -60,30 +60,40 @@
             <Label text="Add Field Review" styleClass="card-title"/>
             <Separator/>
 
-            <Label fx:id="poopLabel" text="Poopability (40%): 4 / 5" styleClass="text-bold"/>
-            <Slider fx:id="poopSlider" min="1" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
+            <!-- Guest Callout (shown when browsing as read-only Viewer) -->
+            <VBox fx:id="guestReviewCallout" styleClass="guest-callout-card" visible="false" managed="false">
+                <Label text="Sign in to contribute" styleClass="card-title"/>
+                <Label text="Create a free Contributor account or sign in to submit field reviews, confirm working bidets, save favorites, and flag issues."
+                       styleClass="text-muted" wrapText="true" textAlignment="CENTER"/>
+                <Button text="Sign In / Register" styleClass="btn-primary" onAction="#handleSignInPrompt"/>
+            </VBox>
 
-            <Label fx:id="cleanLabel" text="Cleanliness (30%): 4 / 5" styleClass="text-bold"/>
-            <Slider fx:id="cleanSlider" min="1" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
+            <VBox fx:id="reviewFormBox" spacing="9.0">
+                <Label fx:id="poopLabel" text="Poopability (40%): 4 / 5" styleClass="text-bold"/>
+                <Slider fx:id="poopSlider" min="1" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
 
-            <Label fx:id="pressureLabel" text="Water Pressure (30%): 4 / 5 (0 if no bidet)" styleClass="text-bold"/>
-            <Slider fx:id="pressureSlider" min="0" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
+                <Label fx:id="cleanLabel" text="Cleanliness (30%): 4 / 5" styleClass="text-bold"/>
+                <Slider fx:id="cleanSlider" min="1" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
 
-            <HBox spacing="10.0">
-                <VBox spacing="4.0" HBox.hgrow="ALWAYS">
-                    <Label text="Crowd Level" styleClass="text-muted"/>
-                    <ComboBox fx:id="crowdLevelCombo" maxWidth="Infinity"/>
-                </VBox>
-                <VBox spacing="4.0" HBox.hgrow="ALWAYS">
-                    <Label text="Visited Date" styleClass="text-muted"/>
-                    <TextField fx:id="visitedDateField" promptText="YYYY-MM-DD"/>
-                </VBox>
-            </HBox>
+                <Label fx:id="pressureLabel" text="Water Pressure (30%): 4 / 5 (0 if no bidet)" styleClass="text-bold"/>
+                <Slider fx:id="pressureSlider" min="0" max="5" value="4" majorTickUnit="1" minorTickCount="0" snapToTicks="true" showTickLabels="true" showTickMarks="true"/>
 
-            <Label text="Field Notes *" styleClass="text-muted"/>
-            <TextArea fx:id="fieldNotesArea" prefRowCount="3" wrapText="true" promptText="Practical advice, pressure, tissue stock, lock condition..."/>
+                <HBox spacing="10.0">
+                    <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                        <Label text="Crowd Level" styleClass="text-muted"/>
+                        <ComboBox fx:id="crowdLevelCombo" maxWidth="Infinity"/>
+                    </VBox>
+                    <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                        <Label text="Visited Date" styleClass="text-muted"/>
+                        <TextField fx:id="visitedDateField" promptText="YYYY-MM-DD"/>
+                    </VBox>
+                </HBox>
 
-            <Button text="Submit Review" styleClass="btn-primary" maxWidth="Infinity" onAction="#handleSubmitReview"/>
+                <Label text="Field Notes *" styleClass="text-muted"/>
+                <TextArea fx:id="fieldNotesArea" prefRowCount="3" wrapText="true" promptText="Practical advice, pressure, tissue stock, lock condition..."/>
+
+                <Button text="Submit Review" styleClass="btn-primary" maxWidth="Infinity" onAction="#handleSubmitReview"/>
+            </VBox>
         </VBox>
     </HBox>
 </VBox>

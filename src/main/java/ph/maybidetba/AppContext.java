@@ -10,6 +10,7 @@ import ph.maybidetba.dao.ReviewDao;
 import ph.maybidetba.dao.StatusReportDao;
 import ph.maybidetba.dao.UserDao;
 import ph.maybidetba.dao.VenueDao;
+import ph.maybidetba.service.AuthService;
 import ph.maybidetba.service.CardExportService;
 import ph.maybidetba.service.DataManagerService;
 import ph.maybidetba.service.DemoSeedService;
@@ -31,6 +32,7 @@ public class AppContext {
 
     private final AppPreferences appPreferences;
     private final SessionContext sessionContext;
+    private final AuthService authService;
     private final RestroomService restroomService;
     private final ModerationService moderationService;
     private final CardExportService cardExportService;
@@ -51,6 +53,7 @@ public class AppContext {
 
         this.appPreferences = new AppPreferences();
         this.sessionContext = new SessionContext();
+        this.authService = new AuthService(userDao, auditLogDao);
         this.restroomService = new RestroomService(venueDao, restroomDao, reviewDao, auditLogDao);
         this.moderationService = new ModerationService(restroomDao, statusReportDao, auditLogDao);
         this.cardExportService = new CardExportService();
@@ -73,6 +76,7 @@ public class AppContext {
     public FavoriteDao getFavoriteDao() { return favoriteDao; }
     public AppPreferences getAppPreferences() { return appPreferences; }
     public SessionContext getSessionContext() { return sessionContext; }
+    public AuthService getAuthService() { return authService; }
     public RestroomService getRestroomService() { return restroomService; }
     public ModerationService getModerationService() { return moderationService; }
     public CardExportService getCardExportService() { return cardExportService; }

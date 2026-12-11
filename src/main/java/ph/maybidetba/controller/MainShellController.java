@@ -5,15 +5,13 @@ import javafx.animation.PauseTransition;
 import javafx.animation.SequentialTransition;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
@@ -21,12 +19,11 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.User;
+import ph.maybidetba.model.UserRole;
 import ph.maybidetba.service.SupabaseSyncService;
 import ph.maybidetba.util.UiIcons;
 
@@ -34,7 +31,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 public class MainShellController {
@@ -46,7 +42,7 @@ public class MainShellController {
         FORM("/fxml/restroom_form.fxml", "Add / Edit Restroom", "Submit new restrooms with duplicate venue check and photo attachment"),
         MODERATION("/fxml/moderation_queue.fxml", "Moderation Queue", "Role-gated approval of pending submissions and open status flags"),
         STUDIO("/fxml/studio.fxml", "Social Card & Guide Studio", "Export branded PNG review cards and filtered PDF field guides"),
-        SETTINGS("/fxml/settings.fxml", "Settings & Data Manager", "SQLite backup/restore, Supabase read-only sync, CSV export, and audit log");
+        SETTINGS("/fxml/settings.fxml", "Settings & Data Manager", "SQLite backup/restore, Supabase sync, user roles, CSV export, and audit log");
 
         final String fxmlPath;
         final String title;
@@ -63,6 +59,7 @@ public class MainShellController {
     @FXML private Button navEmergency;
     @FXML private Button navDirectory;
     @FXML private Button navDetail;
+    @FXML private Label navContributeSection;
     @FXML private Button navForm;
     @FXML private Button navModeration;
     @FXML private StackPane navModIconHolder;
@@ -77,7 +74,9 @@ public class MainShellController {
     @FXML private Label headerTitleLabel;
     @FXML private Label headerSubtitleLabel;
     @FXML private Button themeToggleButton;
-    @FXML private ComboBox<User> userSwitcherCombo;
+    @FXML private Label currentUserNameLabel;
+    @FXML private Label currentUserRolePill;
+    @FXML private Button authActionButton;
 
     @FXML private HBox freshnessBannerBox;
     @FXML private Label freshnessBannerLabel;
@@ -88,15 +87,18 @@ public class MainShellController {
 
     private AppContext context;
     private Scene scene;
+    private Runnable onSignOut;
     private final Map<ViewKey, Node> viewCache = new HashMap<>();
     private final Map<ViewKey, ViewController> controllerCache = new HashMap<>();
     private Map<ViewKey, Button> navButtons;
     private ViewKey currentViewKey;
     private SequentialTransition activeToastAnim;
+    private EventHandler<KeyEvent> shortcutHandler;
 
-    public void init(AppContext context, Scene scene, int staleCount, boolean seededDemo) {
+    public void init(AppContext context, Scene scene, int staleCount, boolean seededDemo, Runnable onSignOut) {
         this.context = context;
         this.scene = scene;
+        this.onSignOut = onSignOut;
         this.navButtons = Map.of(
                 ViewKey.EMERGENCY, navEmergency,
                 ViewKey.DIRECTORY, navDirectory,
@@ -109,6 +111,7 @@ public class MainShellController {
 
         setupSidebarIconsAndTooltips();
         updateThemeToggleButton(context.getSessionContext().isDarkTheme());
+        applyRoleBasedAccess();
         installKeyboardShortcuts();
 
         Path dbPath = context.getDatabaseManager().getDbFilePath();
@@ -119,21 +122,7 @@ public class MainShellController {
         context.getSupabaseSyncService().setSyncStatusListener(msg ->
                 Platform.runLater(() -> sidebarDbLabel.setText(msg)));
 
-        configureAccountSwitcher();
-        loadUsersIntoSwitcher();
-        userSwitcherCombo.valueProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null && (oldVal == null || oldVal.id() != newVal.id())) {
-                context.getSessionContext().setCurrentUser(newVal);
-                context.getAppPreferences().setLastUsername(newVal.username());
-                setStatus("Switched account to " + newVal.displayName() + " (" + newVal.role().getLabel() + ")");
-                ViewController active = getActiveController();
-                if (active != null) {
-                    active.onShow();
-                }
-            }
-        });
-
-        if (staleCount > 0) {
+        if (staleCount > 0 && context.getSessionContext().canModerate()) {
             freshnessBannerLabel.setText("Freshness Sweep: " + staleCount + " restroom(s) marked NEEDS_RECHECK (>180 days since verification)");
             freshnessBannerBox.setVisible(true);
             freshnessBannerBox.setManaged(true);
@@ -144,9 +133,61 @@ public class MainShellController {
 
         if (seededDemo) {
             setStatus("Demo Philippine mall & expressway entries loaded.");
+        } else {
+            User u = context.getSessionContext().getCurrentUser();
+            if (u != null) {
+                setStatus(context.getSessionContext().isGuest()
+                        ? "Browsing as Guest (read-only). Sign in anytime to review or contribute."
+                        : "Welcome, " + u.displayName() + " (" + u.role().getLabel() + ")");
+            }
         }
 
         triggerStartupCloudSync();
+    }
+
+    private void applyRoleBasedAccess() {
+        User current = context.getSessionContext().getCurrentUser();
+        UserRole role = current != null && current.role() != null ? current.role() : UserRole.VIEWER;
+
+        currentUserNameLabel.setText(current != null ? current.displayName() : "Guest Viewer");
+        currentUserRolePill.setText(role.getLabel());
+        currentUserRolePill.getStyleClass().setAll("pill", pillClassForRole(role));
+
+        boolean isGuest = role == UserRole.VIEWER;
+        boolean canContribute = role.canContribute();
+        boolean canModerate = role.canModerate();
+
+        authActionButton.setText(isGuest ? "Sign In" : "Sign Out");
+        authActionButton.getStyleClass().setAll(isGuest ? "btn-primary" : "btn-secondary");
+
+        // Role-based adaptive sidebar visibility
+        setNodeVisible(navContributeSection, canContribute);
+        navContributeSection.setText(canModerate ? "CONTRIBUTE & MANAGE" : "CONTRIBUTE");
+        setNodeVisible(navForm, canContribute);
+        setNodeVisible(navModeration, canModerate);
+        setNodeVisible(navSettings, canModerate);
+    }
+
+    private void setNodeVisible(Node node, boolean visible) {
+        node.setVisible(visible);
+        node.setManaged(visible);
+    }
+
+    private String pillClassForRole(UserRole role) {
+        return switch (role) {
+            case ADMIN -> "pill-gold";
+            case MODERATOR -> "pill-verified";
+            case CONTRIBUTOR -> "pill-bidet-ok";
+            case VIEWER -> "pill-slate";
+        };
+    }
+
+    private boolean isAuthorizedFor(ViewKey key) {
+        return switch (key) {
+            case EMERGENCY, DIRECTORY, DETAIL, STUDIO -> true;
+            case FORM -> context.getSessionContext().canContribute();
+            case MODERATION, SETTINGS -> context.getSessionContext().canModerate();
+        };
     }
 
     public void refreshCloudStatusIndicator() {
@@ -190,7 +231,7 @@ public class MainShellController {
         });
         syncTask.setOnFailed(ev -> {
             sidebarDbTitleLabel.setText("Local SQLite Ready");
-            sidebarDbLabel.setText("Cloud offline (retry in Settings)");
+            sidebarDbLabel.setText("Cloud offline");
         });
         Thread t = new Thread(syncTask, "supabase-startup-sync");
         t.setDaemon(true);
@@ -218,7 +259,7 @@ public class MainShellController {
     }
 
     private void installKeyboardShortcuts() {
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+        shortcutHandler = event -> {
             if (event.isControlDown() && event.isShiftDown() && event.getCode() == KeyCode.T) {
                 handleToggleTheme();
                 event.consume();
@@ -229,10 +270,25 @@ public class MainShellController {
                     case DIGIT1 -> { navigateTo(ViewKey.EMERGENCY); event.consume(); }
                     case DIGIT2 -> { navigateTo(ViewKey.DIRECTORY); event.consume(); }
                     case DIGIT3 -> { navigateTo(ViewKey.DETAIL); event.consume(); }
-                    case DIGIT4, N -> { openNewRestroomForm(); event.consume(); }
-                    case DIGIT5 -> { navigateTo(ViewKey.MODERATION); event.consume(); }
+                    case DIGIT4, N -> {
+                        if (context.getSessionContext().canContribute()) {
+                            openNewRestroomForm();
+                        }
+                        event.consume();
+                    }
+                    case DIGIT5 -> {
+                        if (context.getSessionContext().canModerate()) {
+                            navigateTo(ViewKey.MODERATION);
+                        }
+                        event.consume();
+                    }
                     case DIGIT6 -> { navigateTo(ViewKey.STUDIO); event.consume(); }
-                    case DIGIT7 -> { navigateTo(ViewKey.SETTINGS); event.consume(); }
+                    case DIGIT7 -> {
+                        if (context.getSessionContext().canModerate()) {
+                            navigateTo(ViewKey.SETTINGS);
+                        }
+                        event.consume();
+                    }
                     case F -> {
                         ViewController active = getActiveController();
                         if (active != null) active.focusSearch();
@@ -259,10 +315,16 @@ public class MainShellController {
                     event.consume();
                 }
             }
-        });
+        };
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, shortcutHandler);
     }
 
     public void refreshQueueBadge() {
+        if (!context.getSessionContext().canModerate()) {
+            navModBadge.setVisible(false);
+            navModBadge.setManaged(false);
+            return;
+        }
         try {
             int count = context.getModerationService().getTotalActionableQueueCount();
             if (count > 0) {
@@ -284,34 +346,19 @@ public class MainShellController {
         setStatus(toastMessage);
     }
 
-    private void configureAccountSwitcher() {
-        userSwitcherCombo.setCellFactory(lv -> createUserCell());
-        userSwitcherCombo.setButtonCell(createUserCell());
+    public void requestSignInOrOut() {
+        handleSignOut();
     }
 
-    private ListCell<User> createUserCell() {
-        return new ListCell<>() {
-            @Override
-            protected void updateItem(User item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                    setGraphic(null);
-                    return;
-                }
-                Label nameLabel = new Label(item.displayName());
-                nameLabel.setStyle("-fx-font-weight: bold;");
-                Region spacer = new Region();
-                HBox.setHgrow(spacer, Priority.ALWAYS);
-                Label roleTag = new Label(item.role() != null ? item.role().getLabel() : "User");
-                roleTag.getStyleClass().add("account-role-tag");
-
-                HBox box = new HBox(8, nameLabel, spacer, roleTag);
-                box.setAlignment(Pos.CENTER_LEFT);
-                setText(null);
-                setGraphic(box);
-            }
-        };
+    @FXML
+    private void handleSignOut() {
+        if (shortcutHandler != null) {
+            scene.removeEventFilter(KeyEvent.KEY_PRESSED, shortcutHandler);
+        }
+        context.getSupabaseSyncService().setSyncStatusListener(null);
+        if (onSignOut != null) {
+            onSignOut.run();
+        }
     }
 
     private void updateThemeToggleButton(boolean isDark) {
@@ -352,26 +399,15 @@ public class MainShellController {
         toastBanner.setManaged(false);
     }
 
-    private void loadUsersIntoSwitcher() {
-        try {
-            List<User> users = context.getUserDao().findAll();
-            userSwitcherCombo.getItems().setAll(users);
-            User current = context.getSessionContext().getCurrentUser();
-            if (current != null) {
-                userSwitcherCombo.getSelectionModel().select(current);
-            } else if (!users.isEmpty()) {
-                userSwitcherCombo.getSelectionModel().selectFirst();
-            }
-        } catch (SQLException e) {
-            setStatus("Error loading user accounts: " + e.getMessage());
-        }
-    }
-
     private ViewController getActiveController() {
         return currentViewKey == null ? null : controllerCache.get(currentViewKey);
     }
 
     public void navigateTo(ViewKey key) {
+        if (!isAuthorizedFor(key)) {
+            setStatus("Sign in with an authorized account to access " + key.title + ".");
+            return;
+        }
         try {
             if (!viewCache.containsKey(key)) {
                 FXMLLoader loader = new FXMLLoader(getClass().getResource(key.fxmlPath));
@@ -399,6 +435,10 @@ public class MainShellController {
     }
 
     public void openEditRestroom(long restroomId) {
+        if (!context.getSessionContext().canContribute()) {
+            setStatus("Sign in as a Contributor to edit restrooms.");
+            return;
+        }
         context.getSessionContext().setSelectedRestroomId(restroomId);
         navigateTo(ViewKey.FORM);
         ViewController ctrl = controllerCache.get(ViewKey.FORM);
@@ -408,6 +448,10 @@ public class MainShellController {
     }
 
     public void openNewRestroomForm() {
+        if (!context.getSessionContext().canContribute()) {
+            setStatus("Sign in as a Contributor to add restrooms.");
+            return;
+        }
         context.getSessionContext().setSelectedRestroomId(null);
         navigateTo(ViewKey.FORM);
         ViewController ctrl = controllerCache.get(ViewKey.FORM);

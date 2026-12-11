@@ -1032,3 +1032,136 @@
     -fx-text-fill: -color-text-muted;
     -fx-font-size: 11px;
 }
+
+/* ---------- Login / Register Screen & Topbar User Profile Chip ---------- */
+
+.auth-hero {
+    -fx-background-color: linear-gradient(to bottom right, #050B16, #0F172A, #115E59);
+    -fx-padding: 44 40 40 40;
+    -fx-spacing: 18;
+}
+
+.auth-hero-title {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+}
+
+.auth-hero-subtitle {
+    -fx-text-fill: #99F6E4;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.auth-hero-desc {
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 13px;
+}
+
+.auth-demo-box {
+    -fx-background-color: rgba(15, 23, 42, 0.55);
+    -fx-border-color: rgba(45, 212, 191, 0.30);
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 12 14 12 14;
+    -fx-spacing: 5;
+}
+
+.auth-demo-title {
+    -fx-text-fill: #5EEAD4;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.auth-demo-line {
+    -fx-text-fill: #E2E8F0;
+    -fx-font-size: 11.5px;
+    -fx-font-family: "Consolas", "Segoe UI", monospace;
+}
+
+.auth-panel {
+    -fx-background-color: -color-bg-app;
+    -fx-padding: 24 36 24 36;
+}
+
+.auth-card {
+    -fx-background-color: -color-bg-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -color-border;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 28 30 28 30;
+    -fx-effect: dropshadow(gaussian, -color-shadow-hover, 20, 0, 0, 6);
+}
+
+.auth-segment-bar {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 10;
+    -fx-padding: 4;
+    -fx-spacing: 4;
+}
+
+.auth-segment-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: -color-text-muted;
+    -fx-font-weight: bold;
+    -fx-background-radius: 7;
+    -fx-padding: 7 14 7 14;
+    -fx-cursor: hand;
+}
+
+.auth-segment-btn:selected {
+    -fx-background-color: -color-bg-surface;
+    -fx-text-fill: -color-text-primary;
+    -fx-effect: dropshadow(gaussian, -color-shadow, 4, 0, 0, 1);
+}
+
+.auth-error-banner {
+    -fx-background-color: -color-danger-bg;
+    -fx-border-color: -color-danger-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 8 12 8 12;
+    -fx-text-fill: -color-danger-text;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.password-field {
+    -fx-background-color: -color-bg-input;
+    -fx-text-fill: -color-text-primary;
+    -fx-prompt-text-fill: -color-text-muted;
+    -fx-border-color: -color-border-strong;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 7 10 7 10;
+}
+
+.password-field:focused {
+    -fx-border-color: -color-accent;
+    -fx-background-color: -color-bg-input-focus;
+}
+
+.user-profile-chip {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-padding: 5 12 5 12;
+    -fx-spacing: 8;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.guest-callout-card {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-strong;
+    -fx-border-style: dashed;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 16;
+    -fx-spacing: 10;
+    -fx-alignment: CENTER;
+}

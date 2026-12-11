@@ -17,7 +17,7 @@
 
     <HBox fx:id="roleGateBanner" alignment="CENTER_LEFT" spacing="12.0" styleClass="role-gate-banner">
         <Label fx:id="roleGateLabel"
-               text="Role-Gated Area: Switch to Moderator or Admin in the top-right Account switcher to approve submissions or resolve flags."
+               text="Role-Gated Area: Sign in as a Moderator or Admin to approve submissions or resolve status flags."
                styleClass="role-gate-text" wrapText="true"/>
     </HBox>
 

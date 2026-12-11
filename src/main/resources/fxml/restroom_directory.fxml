@@ -50,7 +50,7 @@
                     <Button fx:id="clearFilterBtn" text="✕" styleClass="btn-icon-clear"
                             visible="false" managed="false" onAction="#handleClearFilter"/>
                 </HBox>
-                <Button text="+ Add Restroom" styleClass="btn-primary" onAction="#handleAddNew"/>
+                <Button fx:id="btnAddRestroom" text="+ Add Restroom" styleClass="btn-primary" onAction="#handleAddNew"/>
             </HBox>
 
             <TableView fx:id="directoryTable" VBox.vgrow="ALWAYS">

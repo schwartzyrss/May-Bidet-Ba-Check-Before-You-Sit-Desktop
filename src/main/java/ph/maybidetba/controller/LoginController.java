@@ -1,0 +1,163 @@
+package ph.maybidetba.controller;
+
+import javafx.fxml.FXML;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import ph.maybidetba.AppContext;
+import ph.maybidetba.model.User;
+import ph.maybidetba.util.UiIcons;
+
+import java.util.function.Consumer;
+
+public class LoginController {
+
+    @FXML private StackPane heroBadgeHolder;
+    @FXML private Button themeToggleButton;
+    @FXML private Label authHeadingLabel;
+    @FXML private Label authSubheadingLabel;
+    @FXML private ToggleButton tabSignIn;
+    @FXML private ToggleButton tabRegister;
+    @FXML private Label errorBanner;
+
+    @FXML private VBox signInForm;
+    @FXML private TextField loginUsernameField;
+    @FXML private PasswordField loginPasswordField;
+
+    @FXML private VBox registerForm;
+    @FXML private TextField regDisplayNameField;
+    @FXML private TextField regUsernameField;
+    @FXML private PasswordField regPasswordField;
+    @FXML private PasswordField regConfirmField;
+
+    private AppContext context;
+    private Scene scene;
+    private Consumer<User> onAuthenticated;
+
+    public void init(AppContext context, Scene scene, Consumer<User> onAuthenticated) {
+        this.context = context;
+        this.scene = scene;
+        this.onAuthenticated = onAuthenticated;
+
+        heroBadgeHolder.getChildren().setAll(UiIcons.icon(UiIcons.DROPLET, 20, "brand-icon-svg"));
+        updateThemeToggleButton(context.getSessionContext().isDarkTheme());
+
+        String lastUser = context.getAppPreferences().getLastUsername();
+        if (lastUser != null && !lastUser.isBlank() && !"viewer".equalsIgnoreCase(lastUser)) {
+            loginUsernameField.setText(lastUser);
+        }
+
+        tabSignIn.selectedProperty().addListener((obs, oldV, selected) -> {
+            if (selected) {
+                switchMode(true);
+            } else if (!tabRegister.isSelected()) {
+                tabSignIn.setSelected(true);
+            }
+        });
+        tabRegister.selectedProperty().addListener((obs, oldV, selected) -> {
+            if (selected) {
+                switchMode(false);
+            } else if (!tabSignIn.isSelected()) {
+                tabRegister.setSelected(true);
+            }
+        });
+    }
+
+    private void switchMode(boolean signIn) {
+        hideError();
+        signInForm.setVisible(signIn);
+        signInForm.setManaged(signIn);
+        registerForm.setVisible(!signIn);
+        registerForm.setManaged(!signIn);
+        if (signIn) {
+            authHeadingLabel.setText("Welcome back");
+            authSubheadingLabel.setText("Sign in to contribute reviews, check in, or moderate entries.");
+        } else {
+            authHeadingLabel.setText("Create an account");
+            authSubheadingLabel.setText("Register as a Contributor to add restrooms, rate bidets, and save favorites.");
+        }
+    }
+
+    @FXML
+    private void handleSignIn() {
+        hideError();
+        try {
+            User user = context.getAuthService().authenticate(
+                    loginUsernameField.getText(),
+                    loginPasswordField.getText()
+            );
+            context.getAppPreferences().setLastUsername(user.username());
+            onAuthenticated.accept(user);
+        } catch (Exception e) {
+            showError(e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleRegister() {
+        hideError();
+        try {
+            User created = context.getAuthService().registerContributor(
+                    regUsernameField.getText(),
+                    regDisplayNameField.getText(),
+                    regPasswordField.getText(),
+                    regConfirmField.getText()
+            );
+            context.getAppPreferences().setLastUsername(created.username());
+            onAuthenticated.accept(created);
+        } catch (Exception e) {
+            showError(e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleContinueAsGuest() {
+        hideError();
+        try {
+            User guest = context.getAuthService().continueAsGuest();
+            onAuthenticated.accept(guest);
+        } catch (Exception e) {
+            showError("Could not start Guest session: " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleToggleTheme() {
+        boolean nextDark = !context.getSessionContext().isDarkTheme();
+        context.getSessionContext().setDarkTheme(nextDark);
+        context.getAppPreferences().setDarkTheme(nextDark);
+        String themeCss = nextDark ? "/css/dark.css" : "/css/light.css";
+        scene.getStylesheets().setAll(
+                getClass().getResource(themeCss).toExternalForm(),
+                getClass().getResource("/css/base.css").toExternalForm()
+        );
+        updateThemeToggleButton(nextDark);
+    }
+
+    private void updateThemeToggleButton(boolean isDark) {
+        if (isDark) {
+            themeToggleButton.setText("Light");
+            themeToggleButton.setGraphic(UiIcons.icon(UiIcons.SUN_FILLED, 14, "btn-icon"));
+        } else {
+            themeToggleButton.setText("Dark");
+            themeToggleButton.setGraphic(UiIcons.icon(UiIcons.MOON, 14, "btn-icon"));
+        }
+    }
+
+    private void showError(String msg) {
+        errorBanner.setText(msg != null ? msg : "Authentication error.");
+        errorBanner.setVisible(true);
+        errorBanner.setManaged(true);
+    }
+
+    private void hideError() {
+        errorBanner.setText("");
+        errorBanner.setVisible(false);
+        errorBanner.setManaged(false);
+    }
+}

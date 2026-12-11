@@ -24,6 +24,8 @@ public class UserDao {
             "SELECT id, username, password_hash, display_name, role, created_at FROM users WHERE username = ?";
     private static final String SQL_FIND_ALL =
             "SELECT id, username, password_hash, display_name, role, created_at FROM users ORDER BY id ASC";
+    private static final String SQL_UPDATE_ROLE =
+            "UPDATE users SET role = ? WHERE id = ?";
 
     private final DatabaseManager db;
 
@@ -72,6 +74,15 @@ public class UserDao {
             }
         }
         return list;
+    }
+
+    public void updateRole(long userId, UserRole newRole) throws SQLException {
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SQL_UPDATE_ROLE)) {
+            ps.setString(1, newRole.name());
+            ps.setLong(2, userId);
+            ps.executeUpdate();
+        }
     }
 
     public void ensureDefaultUsers() throws SQLException {

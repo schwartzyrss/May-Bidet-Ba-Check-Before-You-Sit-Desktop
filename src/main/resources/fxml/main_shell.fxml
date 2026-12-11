@@ -2,7 +2,6 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.layout.HBox?>
@@ -11,8 +10,8 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.Circle?>
 
-<!-- Root HBox eliminates the L-shaped seam: full-height dark sidebar on the left,
-     topbar + content workspace + floating toast cleanly contained on the right. -->
+<!-- Unified Adaptive Dashboard Shell: Full-height role-aware sidebar on the left,
+     topbar with signed-in profile chip & sign-out + workspace + floating toast on the right. -->
 <HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="ph.maybidetba.controller.MainShellController">
 
@@ -33,7 +32,7 @@
         <Button fx:id="navDirectory" text="Restroom Directory" styleClass="nav-button" onAction="#showDirectory"/>
         <Button fx:id="navDetail" text="Detail &amp; Field Reviews" styleClass="nav-button" onAction="#showDetail"/>
 
-        <Label text="CONTRIBUTE &amp; MANAGE" styleClass="nav-section-label"/>
+        <Label fx:id="navContributeSection" text="CONTRIBUTE &amp; MANAGE" styleClass="nav-section-label"/>
         <Button fx:id="navForm" text="Add / Edit Restroom" styleClass="nav-button" onAction="#showAddForm"/>
         <Button fx:id="navModeration" text="" styleClass="nav-button" onAction="#showModeration">
             <graphic>
@@ -75,13 +74,16 @@
 
             <Button fx:id="themeToggleButton" text="Dark" styleClass="btn-pill-toggle" onAction="#handleToggleTheme"/>
 
-            <HBox styleClass="account-control-group">
-                <Label text="Account" styleClass="account-label"/>
-                <ComboBox fx:id="userSwitcherCombo" prefWidth="265.0" minWidth="245.0" styleClass="account-switcher"/>
+            <!-- Signed-In User Profile Chip + Sign Out / Sign In -->
+            <HBox styleClass="user-profile-chip">
+                <Label fx:id="currentUserNameLabel" text="Guest Viewer" styleClass="text-bold"/>
+                <Label fx:id="currentUserRolePill" text="Viewer" styleClass="pill, pill-slate"/>
             </HBox>
+
+            <Button fx:id="authActionButton" text="Sign Out" styleClass="btn-secondary" onAction="#handleSignOut"/>
         </HBox>
 
-        <!-- Contextual Freshness Sweep Alert (only shown when stale restrooms exist) -->
+        <!-- Contextual Freshness Sweep Alert (only shown to moderators/admins when stale restrooms exist) -->
         <HBox fx:id="freshnessBannerBox" styleClass="freshness-banner" visible="false" managed="false">
             <Label fx:id="freshnessBannerLabel" text="" styleClass="freshness-banner-text" HBox.hgrow="ALWAYS"/>
             <Button text="Dismiss" styleClass="btn-icon-clear" onAction="#handleDismissFreshnessBanner"/>

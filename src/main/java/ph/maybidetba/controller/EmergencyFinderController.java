@@ -107,6 +107,12 @@ public class EmergencyFinderController implements ViewController {
 
     @Override
     public void onShow() {
+        boolean canContrib = context.getSessionContext().canContribute();
+        favoritesToggle.setVisible(canContrib);
+        favoritesToggle.setManaged(canContrib);
+        if (!canContrib && favoritesToggle.isSelected()) {
+            favoritesToggle.setSelected(false);
+        }
         loadCities();
         loadFavorites();
         refresh();
@@ -318,17 +324,20 @@ public class EmergencyFinderController implements ViewController {
         HBox actionRow = new HBox(7);
         actionRow.setAlignment(Pos.CENTER_RIGHT);
 
-        boolean isFav = favoriteIds.contains(r.id());
-        Button starBtn = new Button(isFav ? "★" : "☆");
-        starBtn.getStyleClass().add("btn-star");
-        if (isFav) {
-            starBtn.getStyleClass().add("btn-star-active");
+        if (context.getSessionContext().canContribute()) {
+            boolean isFav = favoriteIds.contains(r.id());
+            Button starBtn = new Button(isFav ? "★" : "☆");
+            starBtn.getStyleClass().add("btn-star");
+            if (isFav) {
+                starBtn.getStyleClass().add("btn-star-active");
+            }
+            starBtn.setTooltip(new Tooltip(isFav ? "Remove from Favorites" : "Save to Favorites"));
+            starBtn.setOnAction(e -> {
+                e.consume();
+                handleToggleFavorite(r);
+            });
+            actionRow.getChildren().add(starBtn);
         }
-        starBtn.setTooltip(new Tooltip(isFav ? "Remove from Favorites" : "Save to Favorites"));
-        starBtn.setOnAction(e -> {
-            e.consume();
-            handleToggleFavorite(r);
-        });
 
         Button copyBtn = new Button("Copy");
         copyBtn.getStyleClass().add("btn-copy-subtle");
@@ -348,7 +357,7 @@ public class EmergencyFinderController implements ViewController {
             shell.openRestroomDetail(r.id());
         });
 
-        actionRow.getChildren().addAll(starBtn, copyBtn, inspectBtn);
+        actionRow.getChildren().addAll(copyBtn, inspectBtn);
         rightCol.getChildren().addAll(badgeCluster, actionRow);
 
         card.getChildren().addAll(leftCol, rightCol);

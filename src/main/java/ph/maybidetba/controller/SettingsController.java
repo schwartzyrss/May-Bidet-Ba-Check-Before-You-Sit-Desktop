@@ -4,7 +4,10 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -12,6 +15,8 @@ import javafx.stage.FileChooser;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.AuditLog;
 import ph.maybidetba.model.Restroom;
+import ph.maybidetba.model.User;
+import ph.maybidetba.model.UserRole;
 import ph.maybidetba.service.SupabaseSyncService;
 import ph.maybidetba.util.AlertUtil;
 import ph.maybidetba.util.DateTimeUtil;
@@ -29,12 +34,23 @@ public class SettingsController implements ViewController {
     @FXML private Button btnSyncSupabase;
     @FXML private Label syncStatusLabel;
 
+    @FXML private TabPane settingsTabPane;
+    @FXML private Tab adminUsersTab;
+
     @FXML private TableView<AuditLog> auditTable;
     @FXML private TableColumn<AuditLog, String> colAuditTime;
     @FXML private TableColumn<AuditLog, String> colAuditActor;
     @FXML private TableColumn<AuditLog, String> colAuditAction;
     @FXML private TableColumn<AuditLog, String> colAuditEntity;
     @FXML private TableColumn<AuditLog, String> colAuditDetails;
+
+    @FXML private TableView<User> usersTable;
+    @FXML private TableColumn<User, String> colUserUsername;
+    @FXML private TableColumn<User, String> colUserDisplay;
+    @FXML private TableColumn<User, String> colUserRole;
+    @FXML private TableColumn<User, String> colUserCreated;
+    @FXML private ComboBox<UserRole> roleAssignCombo;
+    @FXML private Button btnUpdateUserRole;
 
     private AppContext context;
     private MainShellController shell;
@@ -55,12 +71,35 @@ public class SettingsController implements ViewController {
         colAuditEntity.setCellValueFactory(d -> new SimpleStringProperty(
                 d.getValue().targetTable() + " #" + d.getValue().targetId()));
         colAuditDetails.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().summary()));
+
+        colUserUsername.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().username()));
+        colUserDisplay.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().displayName()));
+        colUserRole.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().role().getLabel()));
+        colUserCreated.setCellValueFactory(d -> new SimpleStringProperty(DateTimeUtil.formatDisplay(d.getValue().createdAt())));
+
+        roleAssignCombo.getItems().setAll(UserRole.values());
+        roleAssignCombo.getSelectionModel().select(UserRole.CONTRIBUTOR);
+        usersTable.getSelectionModel().selectedItemProperty().addListener((obs, o, selected) -> {
+            if (selected != null) {
+                roleAssignCombo.getSelectionModel().select(selected.role());
+            }
+        });
     }
 
     @Override
     public void onShow() {
         loadAuditLogs();
         refreshAutoSaveBadge();
+
+        boolean isAdmin = context.getSessionContext().isAdmin();
+        if (isAdmin) {
+            if (!settingsTabPane.getTabs().contains(adminUsersTab)) {
+                settingsTabPane.getTabs().add(adminUsersTab);
+            }
+            loadUsers();
+        } else {
+            settingsTabPane.getTabs().remove(adminUsersTab);
+        }
     }
 
     private void refreshAutoSaveBadge() {
@@ -81,6 +120,32 @@ public class SettingsController implements ViewController {
             auditTable.getItems().setAll(context.getAuditLogDao().findRecent(100));
         } catch (SQLException e) {
             shell.setStatus("Failed to load audit logs: " + e.getMessage());
+        }
+    }
+
+    private void loadUsers() {
+        try {
+            usersTable.getItems().setAll(context.getUserDao().findAll());
+        } catch (SQLException e) {
+            shell.setStatus("Failed to load users: " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleUpdateUserRole() {
+        User selected = usersTable.getSelectionModel().getSelectedItem();
+        UserRole newRole = roleAssignCombo.getValue();
+        if (selected == null || newRole == null) {
+            return;
+        }
+        try {
+            context.getAuthService().updateUserRole(
+                    selected.id(), newRole, context.getSessionContext().getCurrentUser());
+            loadUsers();
+            loadAuditLogs();
+            shell.setStatus("Updated role of " + selected.username() + " to " + newRole.getLabel() + ".");
+        } catch (Exception e) {
+            AlertUtil.showError("Role Update Error", e.getMessage());
         }
     }
 

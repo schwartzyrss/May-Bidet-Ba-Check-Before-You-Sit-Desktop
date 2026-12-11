@@ -23,8 +23,20 @@ public class SessionContext {
         this.selectedRestroomId = selectedRestroomId;
     }
 
+    public boolean canContribute() {
+        return currentUser != null && currentUser.role() != null && currentUser.role().canContribute();
+    }
+
     public boolean canModerate() {
         return currentUser != null && currentUser.role() != null && currentUser.role().canModerate();
+    }
+
+    public boolean isAdmin() {
+        return currentUser != null && currentUser.role() == ph.maybidetba.model.UserRole.ADMIN;
+    }
+
+    public boolean isGuest() {
+        return currentUser == null || currentUser.role() == ph.maybidetba.model.UserRole.VIEWER;
     }
 
     public boolean isDarkTheme() {

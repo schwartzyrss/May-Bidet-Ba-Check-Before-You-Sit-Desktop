@@ -44,6 +44,7 @@ public class RestroomDirectoryController implements ViewController {
     @FXML private StackPane filterIconHolder;
     @FXML private TextField filterField;
     @FXML private Button clearFilterBtn;
+    @FXML private Button btnAddRestroom;
 
     @FXML private TableView<Restroom> directoryTable;
     @FXML private TableColumn<Restroom, String> colVenue;
@@ -170,6 +171,12 @@ public class RestroomDirectoryController implements ViewController {
 
     @Override
     public void onShow() {
+        boolean canContrib = context.getSessionContext().canContribute();
+        btnAddRestroom.setVisible(canContrib);
+        btnAddRestroom.setManaged(canContrib);
+        btnEditRestroom.setVisible(canContrib);
+        btnEditRestroom.setManaged(canContrib);
+
         try {
             List<Restroom> all = context.getRestroomService().findAll();
             masterList.setAll(all);
@@ -227,7 +234,11 @@ public class RestroomDirectoryController implements ViewController {
 
     @FXML
     private void handleOpenModeration() {
-        shell.navigateTo(MainShellController.ViewKey.MODERATION);
+        if (context.getSessionContext().canModerate()) {
+            shell.navigateTo(MainShellController.ViewKey.MODERATION);
+        } else {
+            shell.setStatus("Moderation Queue requires Moderator or Admin role.");
+        }
     }
 
     private void updateDrawer(Restroom r) {
