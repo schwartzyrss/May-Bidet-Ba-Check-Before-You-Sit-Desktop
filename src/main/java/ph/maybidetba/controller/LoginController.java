@@ -7,6 +7,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import ph.maybidetba.AppContext;
@@ -27,13 +29,22 @@ public class LoginController {
 
     @FXML private VBox signInForm;
     @FXML private TextField loginUsernameField;
+    @FXML private HBox loginPasswordBox;
     @FXML private PasswordField loginPasswordField;
+    @FXML private TextField loginPasswordVisibleField;
+    @FXML private ToggleButton toggleLoginPassBtn;
 
     @FXML private VBox registerForm;
     @FXML private TextField regDisplayNameField;
     @FXML private TextField regUsernameField;
+    @FXML private HBox regPasswordBox;
     @FXML private PasswordField regPasswordField;
+    @FXML private TextField regPasswordVisibleField;
+    @FXML private ToggleButton toggleRegPassBtn;
+    @FXML private HBox regConfirmBox;
     @FXML private PasswordField regConfirmField;
+    @FXML private TextField regConfirmVisibleField;
+    @FXML private ToggleButton toggleRegConfirmBtn;
 
     private AppContext context;
     private Scene scene;
@@ -46,6 +57,10 @@ public class LoginController {
 
         heroBadgeHolder.getChildren().setAll(UiIcons.icon(UiIcons.DROPLET, 20, "brand-icon-svg"));
         updateThemeToggleButton(context.getSessionContext().isDarkTheme());
+
+        wirePasswordToggle(loginPasswordBox, loginPasswordField, loginPasswordVisibleField, toggleLoginPassBtn);
+        wirePasswordToggle(regPasswordBox, regPasswordField, regPasswordVisibleField, toggleRegPassBtn);
+        wirePasswordToggle(regConfirmBox, regConfirmField, regConfirmVisibleField, toggleRegConfirmBtn);
 
         String lastUser = context.getAppPreferences().getLastUsername();
         if (lastUser != null && !lastUser.isBlank() && !"viewer".equalsIgnoreCase(lastUser)) {
@@ -66,6 +81,39 @@ public class LoginController {
                 tabRegister.setSelected(true);
             }
         });
+    }
+
+    private void wirePasswordToggle(HBox container, PasswordField hiddenField,
+                                    TextField visibleField, ToggleButton toggleBtn) {
+        visibleField.textProperty().bindBidirectional(hiddenField.textProperty());
+        updateEyeButton(toggleBtn, false);
+
+        Runnable syncFocusRing = () -> {
+            boolean focused = hiddenField.isFocused() || visibleField.isFocused();
+            container.getStyleClass().remove("search-box-focused");
+            if (focused) {
+                container.getStyleClass().add("search-box-focused");
+            }
+        };
+        hiddenField.focusedProperty().addListener((o, a, b) -> syncFocusRing.run());
+        visibleField.focusedProperty().addListener((o, a, b) -> syncFocusRing.run());
+
+        toggleBtn.selectedProperty().addListener((obs, wasShown, showPlain) -> {
+            visibleField.setVisible(showPlain);
+            visibleField.setManaged(showPlain);
+            hiddenField.setVisible(!showPlain);
+            hiddenField.setManaged(!showPlain);
+            updateEyeButton(toggleBtn, showPlain);
+
+            TextField active = showPlain ? visibleField : hiddenField;
+            active.requestFocus();
+            active.positionCaret(active.getText() != null ? active.getText().length() : 0);
+        });
+    }
+
+    private void updateEyeButton(ToggleButton btn, boolean showingPlain) {
+        btn.setGraphic(UiIcons.icon(showingPlain ? UiIcons.EYE_OFF : UiIcons.EYE, 15, "search-icon"));
+        btn.setTooltip(new Tooltip(showingPlain ? "Hide password" : "Show password"));
     }
 
     private void switchMode(boolean signIn) {

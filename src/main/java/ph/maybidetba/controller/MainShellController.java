@@ -37,9 +37,7 @@ public class MainShellController {
         EMERGENCY("/fxml/emergency_finder.fxml", "Emergency Finder", "Filter fast by Working Bidet, City, Favorites, Free, PWD, and Tissue"),
         DIRECTORY("/fxml/restroom_directory.fxml", "Restroom Directory", "Live overview metrics, sortable master table, and quick detail drawer"),
         DETAIL("/fxml/restroom_detail.fxml", "Restroom Detail & Field Reviews", "Weighted score breakdown, quick check-in, reviews, and issue flagging"),
-        FORM("/fxml/restroom_form.fxml", "Add / Edit Restroom", "Submit new restrooms with duplicate venue check and photo attachment"),
-        STUDIO("/fxml/studio.fxml", "Social Card & Guide Studio", "Export branded PNG review cards and filtered PDF field guides"),
-        SETTINGS("/fxml/settings.fxml", "Settings & Cloud Sync", "SQLite backup/restore, Supabase cloud sync, CSV export, and activity log");
+        FORM("/fxml/restroom_form.fxml", "Add / Edit Restroom", "Submit new restrooms with duplicate venue check and photo attachment");
 
         final String fxmlPath;
         final String title;
@@ -58,8 +56,6 @@ public class MainShellController {
     @FXML private Button navDetail;
     @FXML private Label navContributeSection;
     @FXML private Button navForm;
-    @FXML private Button navStudio;
-    @FXML private Button navSettings;
 
     @FXML private HBox sidebarDbPill;
     @FXML private Label sidebarDbTitleLabel;
@@ -97,9 +93,7 @@ public class MainShellController {
                 ViewKey.EMERGENCY, navEmergency,
                 ViewKey.DIRECTORY, navDirectory,
                 ViewKey.DETAIL, navDetail,
-                ViewKey.FORM, navForm,
-                ViewKey.STUDIO, navStudio,
-                ViewKey.SETTINGS, navSettings
+                ViewKey.FORM, navForm
         );
 
         setupSidebarIconsAndTooltips();
@@ -149,7 +143,6 @@ public class MainShellController {
 
         setNodeVisible(navContributeSection, isMember);
         setNodeVisible(navForm, isMember);
-        setNodeVisible(navSettings, isMember);
     }
 
     private String cleanDisplayName(String rawName) {
@@ -167,8 +160,8 @@ public class MainShellController {
 
     private boolean isAuthorizedFor(ViewKey key) {
         return switch (key) {
-            case EMERGENCY, DIRECTORY, DETAIL, STUDIO -> true;
-            case FORM, SETTINGS -> context.getSessionContext().canContribute();
+            case EMERGENCY, DIRECTORY, DETAIL -> true;
+            case FORM -> context.getSessionContext().canContribute();
         };
     }
 
@@ -225,15 +218,11 @@ public class MainShellController {
         navDirectory.setGraphic(UiIcons.icon(UiIcons.LIST_GRID, 15, "nav-icon"));
         navDetail.setGraphic(UiIcons.icon(UiIcons.STAR, 15, "nav-icon"));
         navForm.setGraphic(UiIcons.icon(UiIcons.PLUS_CIRCLE, 15, "nav-icon"));
-        navStudio.setGraphic(UiIcons.icon(UiIcons.SPARKLES, 15, "nav-icon"));
-        navSettings.setGraphic(UiIcons.icon(UiIcons.SLIDERS, 15, "nav-icon"));
 
         navEmergency.setTooltip(new Tooltip("Emergency Finder (Ctrl+1)"));
         navDirectory.setTooltip(new Tooltip("Restroom Directory (Ctrl+2)"));
         navDetail.setTooltip(new Tooltip("Detail & Field Reviews (Ctrl+3)"));
         navForm.setTooltip(new Tooltip("Add / Edit Restroom (Ctrl+4 or Ctrl+N)"));
-        navStudio.setTooltip(new Tooltip("Social Card & PDF Studio (Ctrl+5)"));
-        navSettings.setTooltip(new Tooltip("Settings & Cloud Sync (Ctrl+6)"));
         themeToggleButton.setTooltip(new Tooltip("Toggle Light / Dark Theme (Ctrl+Shift+T)"));
     }
 
@@ -252,13 +241,6 @@ public class MainShellController {
                     case DIGIT4, N -> {
                         if (context.getSessionContext().canContribute()) {
                             openNewRestroomForm();
-                        }
-                        event.consume();
-                    }
-                    case DIGIT5 -> { navigateTo(ViewKey.STUDIO); event.consume(); }
-                    case DIGIT6 -> {
-                        if (context.getSessionContext().canContribute()) {
-                            navigateTo(ViewKey.SETTINGS);
                         }
                         event.consume();
                     }
@@ -459,6 +441,4 @@ public class MainShellController {
     @FXML private void showDirectory() { navigateTo(ViewKey.DIRECTORY); }
     @FXML private void showDetail() { navigateTo(ViewKey.DETAIL); }
     @FXML private void showAddForm() { openNewRestroomForm(); }
-    @FXML private void showStudio() { navigateTo(ViewKey.STUDIO); }
-    @FXML private void showSettings() { navigateTo(ViewKey.SETTINGS); }
 }

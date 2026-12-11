@@ -7,6 +7,7 @@ import ph.maybidetba.dao.AuditLogDao;
 import ph.maybidetba.dao.FavoriteDao;
 import ph.maybidetba.dao.RestroomDao;
 import ph.maybidetba.dao.ReviewDao;
+import ph.maybidetba.dao.SourcePostDao;
 import ph.maybidetba.dao.StatusReportDao;
 import ph.maybidetba.dao.UserDao;
 import ph.maybidetba.dao.VenueDao;
@@ -29,6 +30,7 @@ public class AppContext {
     private final StatusReportDao statusReportDao;
     private final AuditLogDao auditLogDao;
     private final FavoriteDao favoriteDao;
+    private final SourcePostDao sourcePostDao;
 
     private final AppPreferences appPreferences;
     private final SessionContext sessionContext;
@@ -50,6 +52,7 @@ public class AppContext {
         this.statusReportDao = new StatusReportDao(databaseManager);
         this.auditLogDao = new AuditLogDao(databaseManager);
         this.favoriteDao = new FavoriteDao(databaseManager);
+        this.sourcePostDao = new SourcePostDao(databaseManager);
 
         this.appPreferences = new AppPreferences();
         this.sessionContext = new SessionContext();
@@ -61,7 +64,8 @@ public class AppContext {
         this.dataManagerService = new DataManagerService(databaseManager);
         this.demoSeedService = new DemoSeedService(restroomService, moderationService, restroomDao, userDao);
         this.supabaseSyncService = new SupabaseSyncService(
-                venueDao, restroomDao, reviewDao, statusReportDao, favoriteDao, userDao, auditLogDao, appPreferences);
+                venueDao, restroomDao, reviewDao, statusReportDao, favoriteDao,
+                sourcePostDao, userDao, auditLogDao, appPreferences);
         this.restroomService.setSupabaseSyncService(this.supabaseSyncService);
         this.moderationService.setSupabaseSyncService(this.supabaseSyncService);
     }
@@ -74,6 +78,7 @@ public class AppContext {
     public StatusReportDao getStatusReportDao() { return statusReportDao; }
     public AuditLogDao getAuditLogDao() { return auditLogDao; }
     public FavoriteDao getFavoriteDao() { return favoriteDao; }
+    public SourcePostDao getSourcePostDao() { return sourcePostDao; }
     public AppPreferences getAppPreferences() { return appPreferences; }
     public SessionContext getSessionContext() { return sessionContext; }
     public AuthService getAuthService() { return authService; }

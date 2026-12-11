@@ -86,8 +86,14 @@
                     </VBox>
                     <VBox spacing="4.0">
                         <Label text="Password" styleClass="text-muted"/>
-                        <PasswordField fx:id="loginPasswordField" promptText="Enter your password"
-                                       onAction="#handleSignIn"/>
+                        <HBox fx:id="loginPasswordBox" styleClass="search-box">
+                            <PasswordField fx:id="loginPasswordField" promptText="Enter your password"
+                                           styleClass="search-input-bare" HBox.hgrow="ALWAYS" onAction="#handleSignIn"/>
+                            <TextField fx:id="loginPasswordVisibleField" promptText="Enter your password"
+                                       styleClass="search-input-bare" HBox.hgrow="ALWAYS"
+                                       visible="false" managed="false" onAction="#handleSignIn"/>
+                            <ToggleButton fx:id="toggleLoginPassBtn" styleClass="btn-icon-clear" focusTraversable="false"/>
+                        </HBox>
                     </VBox>
                     <Button text="Sign In" styleClass="btn-primary" maxWidth="Infinity" onAction="#handleSignIn"/>
                 </VBox>
@@ -105,12 +111,25 @@
                     <HBox spacing="10.0">
                         <VBox spacing="4.0" HBox.hgrow="ALWAYS">
                             <Label text="Password" styleClass="text-muted"/>
-                            <PasswordField fx:id="regPasswordField" promptText="Min 6 chars"/>
+                            <HBox fx:id="regPasswordBox" styleClass="search-box">
+                                <PasswordField fx:id="regPasswordField" promptText="Min 6 chars"
+                                               styleClass="search-input-bare" HBox.hgrow="ALWAYS"/>
+                                <TextField fx:id="regPasswordVisibleField" promptText="Min 6 chars"
+                                           styleClass="search-input-bare" HBox.hgrow="ALWAYS"
+                                           visible="false" managed="false"/>
+                                <ToggleButton fx:id="toggleRegPassBtn" styleClass="btn-icon-clear" focusTraversable="false"/>
+                            </HBox>
                         </VBox>
                         <VBox spacing="4.0" HBox.hgrow="ALWAYS">
                             <Label text="Confirm Password" styleClass="text-muted"/>
-                            <PasswordField fx:id="regConfirmField" promptText="Repeat password"
-                                           onAction="#handleRegister"/>
+                            <HBox fx:id="regConfirmBox" styleClass="search-box">
+                                <PasswordField fx:id="regConfirmField" promptText="Repeat password"
+                                               styleClass="search-input-bare" HBox.hgrow="ALWAYS" onAction="#handleRegister"/>
+                                <TextField fx:id="regConfirmVisibleField" promptText="Repeat password"
+                                           styleClass="search-input-bare" HBox.hgrow="ALWAYS"
+                                           visible="false" managed="false" onAction="#handleRegister"/>
+                                <ToggleButton fx:id="toggleRegConfirmBtn" styleClass="btn-icon-clear" focusTraversable="false"/>
+                            </HBox>
                         </VBox>
                     </HBox>
                     <Button text="Create Member Account" styleClass="btn-primary" maxWidth="Infinity"

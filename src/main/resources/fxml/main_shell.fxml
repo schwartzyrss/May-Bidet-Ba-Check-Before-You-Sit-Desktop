@@ -35,10 +35,6 @@
         <Label fx:id="navContributeSection" text="CONTRIBUTE" styleClass="nav-section-label"/>
         <Button fx:id="navForm" text="Add / Edit Restroom" styleClass="nav-button" onAction="#showAddForm"/>
 
-        <Label text="TOOLS &amp; DATA" styleClass="nav-section-label"/>
-        <Button fx:id="navStudio" text="Social Card &amp; PDF Studio" styleClass="nav-button" onAction="#showStudio"/>
-        <Button fx:id="navSettings" text="Settings &amp; Cloud Sync" styleClass="nav-button" onAction="#showSettings"/>
-
         <Region VBox.vgrow="ALWAYS"/>
         <Separator styleClass="sidebar-divider"/>
 

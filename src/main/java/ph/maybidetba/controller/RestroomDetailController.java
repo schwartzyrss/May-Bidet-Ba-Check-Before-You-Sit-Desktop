@@ -22,6 +22,7 @@ import ph.maybidetba.model.CrowdLevel;
 import ph.maybidetba.model.FlagIssueType;
 import ph.maybidetba.model.Restroom;
 import ph.maybidetba.model.Review;
+import ph.maybidetba.model.SourcePost;
 import ph.maybidetba.model.StatusReport;
 import ph.maybidetba.model.User;
 import ph.maybidetba.util.AlertUtil;
@@ -228,8 +229,29 @@ public class RestroomDetailController implements ViewController {
             reviewsContainer.getChildren().add(box);
         }
 
+        List<SourcePost> sourcePosts = context.getSourcePostDao().findByRestroomId(restroomId);
+        for (SourcePost sp : sourcePosts) {
+            VBox srcCard = new VBox(4);
+            srcCard.getStyleClass().add("review-card");
+            String meta = "VERIFIED SOURCE POST · Confidence: " + sp.extractionConfidence()
+                    + (sp.postDate() != null && !sp.postDate().isBlank() ? " · " + sp.postDate() : "");
+            Label srcHead = new Label(meta);
+            srcHead.getStyleClass().add("text-accent");
+            Label srcText = new Label(sp.rawText());
+            srcText.getStyleClass().add("text-secondary");
+            srcText.setWrapText(true);
+            srcCard.getChildren().addAll(srcHead, srcText);
+            if (sp.sourceUrl() != null && !sp.sourceUrl().isBlank()) {
+                Label urlLbl = new Label("Source: " + sp.sourceUrl());
+                urlLbl.getStyleClass().add("text-muted");
+                urlLbl.setWrapText(true);
+                srcCard.getChildren().add(urlLbl);
+            }
+            reviewsContainer.getChildren().add(srcCard);
+        }
+
         List<Review> reviews = context.getRestroomService().findReviews(restroomId);
-        if (reviews.isEmpty() && reports.isEmpty()) {
+        if (reviews.isEmpty() && reports.isEmpty() && sourcePosts.isEmpty()) {
             Label empty = new Label("No field reviews yet. Be the first to rate this restroom!");
             empty.getStyleClass().add("text-muted");
             reviewsContainer.getChildren().add(empty);

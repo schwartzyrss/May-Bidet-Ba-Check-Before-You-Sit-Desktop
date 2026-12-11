@@ -149,11 +149,15 @@ public class ModerationService {
     }
 
     private void logAudit(User actor, String action, String targetTable, long targetId, String summary) throws SQLException {
-        auditLogDao.insert(new AuditLog(
+        AuditLog entry = new AuditLog(
                 0,
                 actor != null ? actor.id() : null,
                 actor != null ? actor.displayName() : "SYSTEM",
                 action, targetTable, targetId, summary, LocalDateTime.now()
-        ));
+        );
+        auditLogDao.insert(entry);
+        if (supabaseSyncService != null) {
+            supabaseSyncService.autoSaveAuditLogAsync(entry);
+        }
     }
 }

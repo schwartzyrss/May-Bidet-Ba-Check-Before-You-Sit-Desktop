@@ -104,7 +104,7 @@ def read_sqlite_snapshot(db_path: Path) -> dict[str, list[dict[str, Any]]]:
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         }
         snapshot: dict[str, list[dict[str, Any]]] = {}
-        for name in ("users", "venues", "restrooms", "reviews", "status_reports", "user_favorites", "audit_logs"):
+        for name in ("users", "venues", "restrooms", "source_posts", "reviews", "status_reports", "user_favorites", "audit_logs"):
             if name in tables:
                 snapshot[name] = [dict(r) for r in conn.execute(f"SELECT * FROM {name}").fetchall()]
             else:
@@ -142,6 +142,7 @@ def push_sqlite_to_supabase(db_path: Path = DEFAULT_SQLITE_DB, dry_run: bool = F
             "db_path": str(db_path),
             "venues": len(venue_rows),
             "restrooms": len(snap["restrooms"]),
+            "source_posts": len(snap["source_posts"]),
             "reviews": len(snap["reviews"]),
             "status_reports": len(snap["status_reports"]),
             "user_favorites": len(snap["user_favorites"]),
@@ -184,6 +185,15 @@ def push_sqlite_to_supabase(db_path: Path = DEFAULT_SQLITE_DB, dry_run: bool = F
                     "is_paid": fee > 0.0,
                     "fee_php": fee,
                     "last_reported_at": r.get("last_verified_at") or r.get("updated_at") or None,
+                    "building_wing": r.get("building_wing") or None,
+                    "floor_level": r.get("floor_level"),
+                    "landmark_hint": r.get("landmark_hint"),
+                    "bidet_type": r.get("bidet_type") or "NONE",
+                    "has_working_lock": bool(r.get("has_working_lock", 1)),
+                    "has_aircon": bool(r.get("has_aircon")),
+                    "is_pwd_accessible": bool(r.get("is_pwd_accessible")),
+                    "verification_status": r.get("verification_status") or "VERIFIED",
+                    "last_verified_at": r.get("last_verified_at") or None,
                 }
             )
 
@@ -196,6 +206,26 @@ def push_sqlite_to_supabase(db_path: Path = DEFAULT_SQLITE_DB, dry_run: bool = F
             lid = local_restroom_key_map.get(key)
             if lid is not None:
                 restroom_uuid_by_local_id[lid] = row["id"]
+
+        # 2b. Source Posts (provenance)
+        source_post_payloads = []
+        for sp in snap["source_posts"]:
+            source_post_payloads.append(
+                {
+                    "post_hash": sp["post_hash"],
+                    "restroom_id": restroom_uuid_by_local_id.get(sp.get("restroom_id")),
+                    "source_url": sp.get("source_url"),
+                    "post_date": sp.get("post_date"),
+                    "raw_text": sp["raw_text"],
+                    "extraction_confidence": sp.get("extraction_confidence") or "MEDIUM",
+                    "needs_manual_review": bool(sp.get("needs_manual_review")),
+                }
+            )
+        up_source_posts = (
+            _postgrest_upsert(session, base_url, "source_posts", "post_hash", source_post_payloads, headers)
+            if source_post_payloads
+            else []
+        )
 
         # 3. Reviews (requires 002_desktop_full_sync.sql)
         review_payloads = []
@@ -290,6 +320,7 @@ def push_sqlite_to_supabase(db_path: Path = DEFAULT_SQLITE_DB, dry_run: bool = F
         "mode": "LIVE",
         "venues_upserted": len(up_venues),
         "restrooms_upserted": len(up_restrooms),
+        "source_posts_upserted": len(up_source_posts),
         "reviews_upserted": len(up_reviews),
         "status_reports_upserted": len(up_reports),
         "user_favorites_upserted": len(up_favs),

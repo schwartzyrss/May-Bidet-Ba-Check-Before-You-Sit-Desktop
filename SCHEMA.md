@@ -13,6 +13,7 @@ Migrations applied automatically on startup by `DatabaseManager`:
 - `src/main/resources/db/migrations/V1__init.sql`
 - `src/main/resources/db/migrations/V2__indexes.sql`
 - `src/main/resources/db/migrations/V3__favorites.sql`
+- `src/main/resources/db/migrations/V4__source_posts.sql`
 
 ### Entity-Relationship Diagram (SQLite)
 
@@ -28,6 +29,7 @@ erDiagram
     restrooms ||--o{ reviews : "restroom_id"
     restrooms ||--o{ status_reports : "restroom_id"
     restrooms ||--o{ user_favorites : "restroom_id"
+    restrooms ||--o{ source_posts : "restroom_id"
 
     users {
         INTEGER id PK
@@ -100,6 +102,18 @@ erDiagram
         INTEGER user_id PK,FK
         INTEGER restroom_id PK,FK
         TEXT created_at
+    }
+
+    source_posts {
+        INTEGER id PK
+        TEXT post_hash UK
+        INTEGER restroom_id FK
+        TEXT source_url
+        TEXT post_date
+        TEXT raw_text
+        TEXT extraction_confidence
+        INTEGER needs_manual_review
+        TEXT ingested_at
     }
 
     audit_logs {
@@ -217,6 +231,23 @@ Per-user bookmarked restrooms (`V3__favorites.sql`).
 | `restroom_id` | `INTEGER` | `NOT NULL REFERENCES restrooms(id) ON DELETE CASCADE` | Bookmarked restroom |
 | `created_at` | `TEXT` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | Bookmark timestamp |
 
+#### `source_posts`
+Verified source provenance posts synced from Supabase `public.source_posts` (`V4__source_posts.sql`).
+- **Unique Constraint:** `post_hash UNIQUE`
+- **Indexes:** `idx_source_posts_restroom (restroom_id)`, `idx_source_posts_review (needs_manual_review)`
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Unique local provenance ID |
+| `post_hash` | `TEXT` | `NOT NULL UNIQUE` | SHA-256 of normalized source URL + raw text |
+| `restroom_id` | `INTEGER` | `REFERENCES restrooms(id) ON DELETE SET NULL` | Linked restroom |
+| `source_url` | `TEXT` | Nullable | Source URL or local dump reference |
+| `post_date` | `TEXT` | Nullable | Original ISO-8601 post date |
+| `raw_text` | `TEXT` | `NOT NULL` | Unmodified source post text |
+| `extraction_confidence` | `TEXT` | `CHECK (IN 'HIGH','MEDIUM','LOW') DEFAULT 'MEDIUM'` | Parser confidence |
+| `needs_manual_review` | `INTEGER` | `NOT NULL DEFAULT 0` | `1` = flagged for review |
+| `ingested_at` | `TEXT` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | Sync/ingestion timestamp |
+
 #### `audit_logs`
 System and member activity trail.
 - **Index:** `idx_audit_created (created_at DESC)`
@@ -248,6 +279,7 @@ erDiagram
     restrooms ||--o{ reviews : "restroom_id"
     restrooms ||--o{ status_reports : "restroom_id"
     restrooms ||--o{ user_favorites : "restroom_id"
+    restrooms ||--o{ source_posts : "restroom_id"
 
     venues {
         uuid id PK

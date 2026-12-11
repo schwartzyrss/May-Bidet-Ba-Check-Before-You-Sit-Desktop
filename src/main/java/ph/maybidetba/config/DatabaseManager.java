@@ -27,7 +27,8 @@ public class DatabaseManager {
     private static final List<String> MIGRATIONS = List.of(
             "V1__init",
             "V2__indexes",
-            "V3__favorites"
+            "V3__favorites",
+            "V4__source_posts"
     );
 
     private final String jdbcUrl;
