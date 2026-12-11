@@ -1,0 +1,59 @@
+name: Deploy Mobile PWA to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-web-pwa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Inject optional SUPABASE_PUBLISHABLE_KEY from repo variable
+        if: ${{ vars.SUPABASE_PUBLISHABLE_KEY != '' }}
+        env:
+          PUB_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPA_URL: ${{ vars.SUPABASE_URL }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          url = os.environ.get("SUPA_URL") or "https://rhcglsyxklgsddbjecrk.supabase.co"
+          key = os.environ.get("PUB_KEY", "").strip()
+          if key.startswith("sb_secret_") or key.startswith("service_role"):
+              raise SystemExit("ERROR: Never pass SUPABASE_SECRET_KEY to Mobile PWA! Use SUPABASE_PUBLISHABLE_KEY only.")
+          cfg = (
+              "// Auto-configured during GitHub Pages deploy (publishable key only)\n"
+              f"window.MAYBIDETBA_CONFIG = {json.dumps({'SUPABASE_URL': url, 'SUPABASE_PUBLISHABLE_KEY': key}, indent=2)};\n"
+          )
+          pathlib.Path("web/config.js").write_text(cfg, encoding="utf-8")
+          PY
+
+      - name: Upload Mobile PWA artifact (./web)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./web
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
