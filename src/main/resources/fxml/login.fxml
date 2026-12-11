@@ -23,32 +23,33 @@
         </HBox>
 
         <VBox spacing="6.0">
-            <Label text="Check Before You Sit" styleClass="auth-hero-title" wrapText="true"/>
-            <Label text="Philippine Public Restroom &amp; Bidet Directory" styleClass="auth-hero-subtitle" wrapText="true"/>
+            <Label text="Join the Community" styleClass="auth-hero-title" wrapText="true"/>
+            <Label text="Optional Member Account · No Login Needed to Search" styleClass="auth-hero-subtitle" wrapText="true"/>
         </VBox>
 
-        <Label text="Find verified working bidets in seconds, submit live field reviews, track water pressure, and keep community data synced with Supabase."
+        <Label text="Emergency Finder is always free and open to browse. Create an optional Member account whenever you want to contribute back."
                styleClass="auth-hero-desc" wrapText="true"/>
 
         <VBox spacing="8.0" style="-fx-padding: 6 0 6 0;">
-            <Label text="✓  Emergency Finder — instant filter by bidet, city, PWD &amp; tissue" styleClass="auth-hero-desc" wrapText="true"/>
-            <Label text="✓  Role-Based Access — Guest, Contributor, Moderator &amp; Admin" styleClass="auth-hero-desc" wrapText="true"/>
-            <Label text="✓  Offline-First SQLite + Automatic Supabase Cloud Sync" styleClass="auth-hero-desc" wrapText="true"/>
+            <Label text="✓  Add &amp; update public restrooms with working bidets" styleClass="auth-hero-desc" wrapText="true"/>
+            <Label text="✓  Post field reviews, check in Still Working, and flag broken bidets" styleClass="auth-hero-desc" wrapText="true"/>
+            <Label text="✓  Save personal ★ Favorites and auto-sync progress to Supabase" styleClass="auth-hero-desc" wrapText="true"/>
         </VBox>
 
         <Region VBox.vgrow="ALWAYS"/>
 
         <VBox styleClass="auth-demo-box">
-            <Label text="DEFAULT SEEDED ACCOUNTS (LOCAL / DEMO)" styleClass="auth-demo-title"/>
-            <Label text="Contributor : contributor  /  contrib123" styleClass="auth-demo-line"/>
-            <Label text="Moderator   : moderator    /  mod123" styleClass="auth-demo-line"/>
-            <Label text="Admin       : admin        /  admin123" styleClass="auth-demo-line"/>
+            <Label text="QUICK DEMO MEMBER ACCOUNT" styleClass="auth-demo-title"/>
+            <Label text="Username : contributor" styleClass="auth-demo-line"/>
+            <Label text="Password : contrib123" styleClass="auth-demo-line"/>
         </VBox>
     </VBox>
 
     <!-- Right Sign-In / Sign-Up Panel -->
     <VBox HBox.hgrow="ALWAYS" styleClass="auth-panel" spacing="16.0">
-        <HBox alignment="CENTER_RIGHT">
+        <HBox alignment="CENTER_LEFT">
+            <Button text="← Back to Emergency Finder" styleClass="btn-secondary" onAction="#handleContinueAsGuest"/>
+            <Region HBox.hgrow="ALWAYS"/>
             <Button fx:id="themeToggleButton" text="Dark" styleClass="btn-pill-toggle" onAction="#handleToggleTheme"/>
         </HBox>
 
@@ -57,8 +58,8 @@
         <HBox alignment="CENTER">
             <VBox maxWidth="430.0" prefWidth="410.0" styleClass="auth-card" spacing="14.0">
                 <VBox spacing="3.0">
-                    <Label fx:id="authHeadingLabel" text="Welcome back" styleClass="page-title"/>
-                    <Label fx:id="authSubheadingLabel" text="Sign in to contribute reviews, check in, or moderate entries."
+                    <Label fx:id="authHeadingLabel" text="Member Sign In" styleClass="page-title"/>
+                    <Label fx:id="authSubheadingLabel" text="Sign in to add restrooms, submit field reviews, save favorites, and sync cloud progress."
                            styleClass="page-subtitle" wrapText="true"/>
                 </VBox>
 
@@ -80,7 +81,7 @@
                 <VBox fx:id="signInForm" spacing="10.0">
                     <VBox spacing="4.0">
                         <Label text="Username" styleClass="text-muted"/>
-                        <TextField fx:id="loginUsernameField" promptText="e.g., contributor, moderator, admin"
+                        <TextField fx:id="loginUsernameField" promptText="Enter your username (e.g., contributor)"
                                    onAction="#handleSignIn"/>
                     </VBox>
                     <VBox spacing="4.0">
@@ -112,7 +113,7 @@
                                            onAction="#handleRegister"/>
                         </VBox>
                     </HBox>
-                    <Button text="Create Contributor Account" styleClass="btn-primary" maxWidth="Infinity"
+                    <Button text="Create Member Account" styleClass="btn-primary" maxWidth="Infinity"
                             onAction="#handleRegister"/>
                 </VBox>
 
@@ -122,7 +123,7 @@
                     <Separator HBox.hgrow="ALWAYS"/>
                 </HBox>
 
-                <Button text="Continue as Guest (Emergency Finder)" styleClass="btn-secondary" maxWidth="Infinity"
+                <Button text="Continue Without Account (Emergency Finder)" styleClass="btn-secondary" maxWidth="Infinity"
                         onAction="#handleContinueAsGuest"/>
             </VBox>
         </HBox>

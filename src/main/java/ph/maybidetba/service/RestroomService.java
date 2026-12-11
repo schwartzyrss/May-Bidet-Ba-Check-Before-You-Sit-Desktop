@@ -123,7 +123,8 @@ public class RestroomService {
         }
         Restroom existing = restroomDao.findById(restroomId)
                 .orElseThrow(() -> new IllegalArgumentException("Restroom #" + restroomId + " not found."));
-        VerificationStatus nextStatus = existing.verificationStatus() == VerificationStatus.NEEDS_RECHECK
+        VerificationStatus nextStatus = (existing.verificationStatus() == VerificationStatus.NEEDS_RECHECK
+                || existing.verificationStatus() == VerificationStatus.PENDING)
                 ? VerificationStatus.VERIFIED
                 : existing.verificationStatus();
         LocalDateTime now = LocalDateTime.now();

@@ -263,21 +263,29 @@ public class EmergencyFinderController implements ViewController {
         card.getStyleClass().add("restroom-card");
         card.setOnMouseClicked(e -> shell.openRestroomDetail(r.id()));
 
-        // Left Zone: Venue Title, Location Subtitle, Quick-Glance Amenity Micro-Chips
-        VBox leftCol = new VBox(6);
+        // Left Zone: Separated Venue Name, Wing/Floor/Landmark Subtitle, Quick-Glance Amenity Chips
+        VBox leftCol = new VBox(5);
         HBox.setHgrow(leftCol, Priority.ALWAYS);
 
-        Label venueLabel = new Label(r.displayLabel());
+        String venueTitle = (r.venueName() != null && !r.venueName().isBlank())
+                ? r.venueName()
+                : "Venue #" + r.venueId();
+        Label venueLabel = new Label(venueTitle);
         venueLabel.getStyleClass().add("card-title-lg");
         venueLabel.setWrapText(true);
 
-        String subtitle = String.format("%s, %s · %s · %s",
+        String wingPart = (r.buildingWing() != null && !r.buildingWing().isBlank())
+                ? r.buildingWing().trim() + " · "
+                : "";
+        String floorLandmark = wingPart + r.floorLevel() + " (" + r.landmarkHint() + ")";
+        String subtitle = String.format("%s  ·  %s, %s  ·  %s  ·  %s",
+                floorLandmark,
                 r.venueCity(),
                 r.venueProvince(),
                 formatCategory(r.venueCategory()),
                 r.genderAccess().getLabel());
         Label locationLabel = new Label(subtitle);
-        locationLabel.getStyleClass().add("text-muted");
+        locationLabel.getStyleClass().add("text-secondary");
         locationLabel.setWrapText(true);
 
         FlowPane amenityBar = new FlowPane(6, 6);
@@ -350,8 +358,8 @@ public class EmergencyFinderController implements ViewController {
             );
         });
 
-        Button inspectBtn = new Button("Inspect →");
-        inspectBtn.getStyleClass().add("btn-ghost-accent");
+        Button inspectBtn = new Button("Inspect & Review");
+        inspectBtn.getStyleClass().add("btn-primary");
         inspectBtn.setOnAction(e -> {
             e.consume();
             shell.openRestroomDetail(r.id());

@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Separator?>
-<?import javafx.scene.control.Tab?>
-<?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
@@ -57,45 +54,21 @@
         </HBox>
     </VBox>
 
-    <!-- Bottom Tabbed Area: Audit Logs + Admin User Role Management -->
-    <TabPane fx:id="settingsTabPane" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
-        <Tab text="System Audit Logs">
-            <VBox styleClass="card" spacing="10.0" style="-fx-padding: 12;">
-                <HBox alignment="CENTER_LEFT">
-                    <Label text="Latest 100 System Events" styleClass="card-title"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Button text="Refresh Logs" styleClass="btn-secondary" onAction="#handleRefreshLogs"/>
-                </HBox>
-                <TableView fx:id="auditTable" VBox.vgrow="ALWAYS">
-                    <columns>
-                        <TableColumn fx:id="colAuditTime" text="Timestamp" prefWidth="150"/>
-                        <TableColumn fx:id="colAuditActor" text="Actor" prefWidth="180"/>
-                        <TableColumn fx:id="colAuditAction" text="Action" prefWidth="160"/>
-                        <TableColumn fx:id="colAuditEntity" text="Entity" prefWidth="120"/>
-                        <TableColumn fx:id="colAuditDetails" text="Details" prefWidth="360"/>
-                    </columns>
-                </TableView>
-            </VBox>
-        </Tab>
-
-        <Tab fx:id="adminUsersTab" text="User Roles (Admin)">
-            <VBox styleClass="card" spacing="10.0" style="-fx-padding: 12;">
-                <HBox alignment="CENTER_LEFT" spacing="10.0">
-                    <Label text="Registered Accounts &amp; Role Assignment" styleClass="card-title"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label text="Assign Role:" styleClass="text-muted"/>
-                    <ComboBox fx:id="roleAssignCombo" prefWidth="150.0"/>
-                    <Button fx:id="btnUpdateUserRole" text="Update Role" styleClass="btn-primary" onAction="#handleUpdateUserRole"/>
-                </HBox>
-                <TableView fx:id="usersTable" VBox.vgrow="ALWAYS">
-                    <columns>
-                        <TableColumn fx:id="colUserUsername" text="Username" prefWidth="160"/>
-                        <TableColumn fx:id="colUserDisplay" text="Display Name" prefWidth="240"/>
-                        <TableColumn fx:id="colUserRole" text="Role" prefWidth="140"/>
-                        <TableColumn fx:id="colUserCreated" text="Created At" prefWidth="180"/>
-                    </columns>
-                </TableView>
-            </VBox>
-        </Tab>
-    </TabPane>
+    <!-- Activity Logs -->
+    <VBox styleClass="card" spacing="10.0" VBox.vgrow="ALWAYS">
+        <HBox alignment="CENTER_LEFT">
+            <Label text="Recent Activity Log (Latest 100)" styleClass="card-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Refresh Logs" styleClass="btn-secondary" onAction="#handleRefreshLogs"/>
+        </HBox>
+        <TableView fx:id="auditTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="colAuditTime" text="Timestamp" prefWidth="150"/>
+                <TableColumn fx:id="colAuditActor" text="Member" prefWidth="180"/>
+                <TableColumn fx:id="colAuditAction" text="Action" prefWidth="160"/>
+                <TableColumn fx:id="colAuditEntity" text="Entity" prefWidth="120"/>
+                <TableColumn fx:id="colAuditDetails" text="Details" prefWidth="360"/>
+            </columns>
+        </TableView>
+    </VBox>
 </VBox>

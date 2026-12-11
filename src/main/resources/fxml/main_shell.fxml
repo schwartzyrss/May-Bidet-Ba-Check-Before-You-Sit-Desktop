@@ -10,8 +10,8 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.Circle?>
 
-<!-- Unified Adaptive Dashboard Shell: Full-height role-aware sidebar on the left,
-     topbar with signed-in profile chip & sign-out + workspace + floating toast on the right. -->
+<!-- Unified 2-User Shell: Opens straight into Emergency Finder as Guest;
+     signed-in Member accounts unlock Contribute & Settings without any Admin role. -->
 <HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="ph.maybidetba.controller.MainShellController">
 
@@ -32,22 +32,12 @@
         <Button fx:id="navDirectory" text="Restroom Directory" styleClass="nav-button" onAction="#showDirectory"/>
         <Button fx:id="navDetail" text="Detail &amp; Field Reviews" styleClass="nav-button" onAction="#showDetail"/>
 
-        <Label fx:id="navContributeSection" text="CONTRIBUTE &amp; MANAGE" styleClass="nav-section-label"/>
+        <Label fx:id="navContributeSection" text="CONTRIBUTE" styleClass="nav-section-label"/>
         <Button fx:id="navForm" text="Add / Edit Restroom" styleClass="nav-button" onAction="#showAddForm"/>
-        <Button fx:id="navModeration" text="" styleClass="nav-button" onAction="#showModeration">
-            <graphic>
-                <HBox alignment="CENTER_LEFT" spacing="10.0" maxWidth="Infinity">
-                    <StackPane fx:id="navModIconHolder"/>
-                    <Label text="Moderation Queue" style="-fx-text-fill: inherit;"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="navModBadge" text="0" styleClass="nav-badge-count" visible="false" managed="false"/>
-                </HBox>
-            </graphic>
-        </Button>
 
         <Label text="TOOLS &amp; DATA" styleClass="nav-section-label"/>
         <Button fx:id="navStudio" text="Social Card &amp; PDF Studio" styleClass="nav-button" onAction="#showStudio"/>
-        <Button fx:id="navSettings" text="Settings &amp; Data Manager" styleClass="nav-button" onAction="#showSettings"/>
+        <Button fx:id="navSettings" text="Settings &amp; Cloud Sync" styleClass="nav-button" onAction="#showSettings"/>
 
         <Region VBox.vgrow="ALWAYS"/>
         <Separator styleClass="sidebar-divider"/>
@@ -62,7 +52,7 @@
         </HBox>
     </VBox>
 
-    <!-- Main Right Column: Topbar + Optional Freshness Alert + Workspace + Floating Toast -->
+    <!-- Main Right Column: Topbar + Workspace + Floating Toast -->
     <VBox HBox.hgrow="ALWAYS" styleClass="main-column">
         <HBox styleClass="topbar">
             <VBox spacing="2.0">
@@ -74,19 +64,13 @@
 
             <Button fx:id="themeToggleButton" text="Dark" styleClass="btn-pill-toggle" onAction="#handleToggleTheme"/>
 
-            <!-- Signed-In User Profile Chip + Sign Out / Sign In -->
+            <!-- Current Mode Chip (Guest or Signed-In Member) -->
             <HBox styleClass="user-profile-chip">
-                <Label fx:id="currentUserNameLabel" text="Guest Viewer" styleClass="text-bold"/>
-                <Label fx:id="currentUserRolePill" text="Viewer" styleClass="pill, pill-slate"/>
+                <Label fx:id="currentUserNameLabel" text="Emergency Finder" styleClass="text-bold"/>
+                <Label fx:id="currentUserRolePill" text="Guest" styleClass="pill, pill-slate"/>
             </HBox>
 
-            <Button fx:id="authActionButton" text="Sign Out" styleClass="btn-secondary" onAction="#handleSignOut"/>
-        </HBox>
-
-        <!-- Contextual Freshness Sweep Alert (only shown to moderators/admins when stale restrooms exist) -->
-        <HBox fx:id="freshnessBannerBox" styleClass="freshness-banner" visible="false" managed="false">
-            <Label fx:id="freshnessBannerLabel" text="" styleClass="freshness-banner-text" HBox.hgrow="ALWAYS"/>
-            <Button text="Dismiss" styleClass="btn-icon-clear" onAction="#handleDismissFreshnessBanner"/>
+            <Button fx:id="authActionButton" text="Sign In / Create Account" styleClass="btn-primary" onAction="#handleAuthAction"/>
         </HBox>
 
         <!-- Content Workspace with Overlaid Auto-Dismissing Toast -->

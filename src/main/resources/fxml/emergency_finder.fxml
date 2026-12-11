@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
@@ -52,8 +53,12 @@
         </HBox>
     </VBox>
 
-    <!-- High-Scannability Restroom Cards Feed -->
+    <!-- High-Scannability Restroom Cards Feed (14px spacing + padding so clay shadows never clip) -->
     <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="scroll-pane">
-        <VBox fx:id="cardsContainer" spacing="10.0"/>
+        <VBox fx:id="cardsContainer" spacing="14.0">
+            <padding>
+                <Insets top="4" right="8" bottom="14" left="4"/>
+            </padding>
+        </VBox>
     </ScrollPane>
 </VBox>

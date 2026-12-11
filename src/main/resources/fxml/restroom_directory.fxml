@@ -32,11 +32,10 @@
             <Label fx:id="kpiVerifiedLabel" text="0" styleClass="kpi-value, kpi-value-verified"/>
             <Label fx:id="kpiFreeLabel" text="0 free entry" styleClass="kpi-sub"/>
         </VBox>
-        <VBox fx:id="kpiAttentionCard" styleClass="kpi-card, kpi-card-clickable" HBox.hgrow="ALWAYS"
-              onMouseClicked="#handleOpenModeration">
-            <Label text="NEEDS ATTENTION" styleClass="kpi-label"/>
+        <VBox fx:id="kpiAttentionCard" styleClass="kpi-card" HBox.hgrow="ALWAYS">
+            <Label text="OPEN FLAGS &amp; RECHECKS" styleClass="kpi-label"/>
             <Label fx:id="kpiAttentionLabel" text="0" styleClass="kpi-value, kpi-value-warn"/>
-            <Label text="Pending, recheck &amp; open flags →" styleClass="kpi-sub"/>
+            <Label text="Community recheck count" styleClass="kpi-sub"/>
         </VBox>
     </HBox>
 

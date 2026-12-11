@@ -75,11 +75,11 @@ public class LoginController {
         registerForm.setVisible(!signIn);
         registerForm.setManaged(!signIn);
         if (signIn) {
-            authHeadingLabel.setText("Welcome back");
-            authSubheadingLabel.setText("Sign in to contribute reviews, check in, or moderate entries.");
+            authHeadingLabel.setText("Member Sign In");
+            authSubheadingLabel.setText("Sign in to add restrooms, submit field reviews, save favorites, and sync cloud progress.");
         } else {
             authHeadingLabel.setText("Create an account");
-            authSubheadingLabel.setText("Register as a Contributor to add restrooms, rate bidets, and save favorites.");
+            authSubheadingLabel.setText("Optional free Member account — add restrooms, rate bidets, and save favorites.");
         }
     }
 

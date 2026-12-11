@@ -37,24 +37,50 @@ public class App extends Application {
 
         this.staleCount = context.getRestroomService().runFreshnessSweep();
 
-        FXMLLoader loginLoader = new FXMLLoader(getClass().getResource("/fxml/login.fxml"));
-        Parent loginRoot = loginLoader.load();
+        // Launch straight into Emergency Finder as Guest (account login is strictly optional)
+        User guest = context.getAuthService().continueAsGuest();
+        context.getSessionContext().setCurrentUser(guest);
 
-        this.scene = new Scene(loginRoot, 1280, 820);
+        FXMLLoader shellLoader = new FXMLLoader(getClass().getResource("/fxml/main_shell.fxml"));
+        Parent shellRoot = shellLoader.load();
+
+        this.scene = new Scene(shellRoot, 1280, 820);
         String themeCss = preferDark ? "/css/dark.css" : "/css/light.css";
         scene.getStylesheets().addAll(
                 getClass().getResource(themeCss).toExternalForm(),
                 getClass().getResource("/css/base.css").toExternalForm()
         );
 
-        LoginController loginController = loginLoader.getController();
-        loginController.init(context, scene, this::openMainShellForUser);
+        MainShellController shellController = shellLoader.getController();
+        shellController.init(context, scene, staleCount, seedDemo, this::openOptionalLogin, this::signOutToGuest);
+        this.seedDemo = false;
 
         primaryStage.setTitle("May Bidet Ba? : Check Before You Sit Desktop");
         primaryStage.setMinWidth(1040);
         primaryStage.setMinHeight(700);
         primaryStage.setScene(scene);
         primaryStage.show();
+    }
+
+    private void openOptionalLogin() {
+        try {
+            FXMLLoader loginLoader = new FXMLLoader(getClass().getResource("/fxml/login.fxml"));
+            Parent loginRoot = loginLoader.load();
+            LoginController loginController = loginLoader.getController();
+            scene.setRoot(loginRoot);
+            loginController.init(context, scene, this::openMainShellForUser);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to load login view", e);
+        }
+    }
+
+    private void signOutToGuest() {
+        try {
+            User guest = context.getAuthService().continueAsGuest();
+            openMainShellForUser(guest);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to switch back to Guest mode", e);
+        }
     }
 
     private void openMainShellForUser(User user) {
@@ -64,23 +90,9 @@ public class App extends Application {
             Parent shellRoot = shellLoader.load();
             MainShellController shellController = shellLoader.getController();
             scene.setRoot(shellRoot);
-            shellController.init(context, scene, staleCount, seedDemo, this::returnToLogin);
-            seedDemo = false; // Show demo-seeded toast only once
+            shellController.init(context, scene, staleCount, false, this::openOptionalLogin, this::signOutToGuest);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load main shell", e);
-        }
-    }
-
-    private void returnToLogin() {
-        try {
-            context.getSessionContext().setCurrentUser(null);
-            FXMLLoader loginLoader = new FXMLLoader(getClass().getResource("/fxml/login.fxml"));
-            Parent loginRoot = loginLoader.load();
-            LoginController loginController = loginLoader.getController();
-            scene.setRoot(loginRoot);
-            loginController.init(context, scene, this::openMainShellForUser);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to load login view", e);
         }
     }
 

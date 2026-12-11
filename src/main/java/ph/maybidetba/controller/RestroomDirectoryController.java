@@ -232,15 +232,6 @@ public class RestroomDirectoryController implements ViewController {
         kpiAttentionLabel.setText(String.valueOf(attention));
     }
 
-    @FXML
-    private void handleOpenModeration() {
-        if (context.getSessionContext().canModerate()) {
-            shell.navigateTo(MainShellController.ViewKey.MODERATION);
-        } else {
-            shell.setStatus("Moderation Queue requires Moderator or Admin role.");
-        }
-    }
-
     private void updateDrawer(Restroom r) {
         drawerBadgePane.getChildren().clear();
         drawerAmenityPane.getChildren().clear();
