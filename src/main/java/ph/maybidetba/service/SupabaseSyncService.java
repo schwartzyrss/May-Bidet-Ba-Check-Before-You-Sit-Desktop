@@ -805,7 +805,9 @@ public class SupabaseSyncService {
             body.put("building_wing", r.buildingWing() != null && !r.buildingWing().isBlank() ? r.buildingWing() : null);
             body.put("floor_level", r.floorLevel());
             body.put("landmark_hint", r.landmarkHint());
-            body.put("bidet_type", r.bidetType() != null ? r.bidetType().name() : BidetType.NONE.name());
+            body.put("bidet_type", r.bidetType() != null
+                    ? r.bidetType().name()
+                    : (r.bidetStatus() == BidetStatus.NONE ? BidetType.NONE.name() : null));
             body.put("has_working_lock", r.hasWorkingLock());
             body.put("has_aircon", r.hasAircon());
             body.put("is_pwd_accessible", r.pwdAccessible());

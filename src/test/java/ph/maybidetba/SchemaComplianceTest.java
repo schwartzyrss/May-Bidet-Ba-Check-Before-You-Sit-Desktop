@@ -221,5 +221,15 @@ class SchemaComplianceTest {
         Map<String, Object> payload = ctx.getSupabaseSyncService().buildVenuePayload(v);
         assertEquals("yellow-cab-drive-and-dine-nlex", payload.get("canonical_key"));
         assertNull(payload.get("city"));
+
+        Restroom workingUnknownType = new Restroom(
+                1, 1, null, "Unspecified", "Main Restroom",
+                GenderAccess.BOTH_SEPARATE, BidetStatus.WORKING, null, 0.0,
+                false, false, true, false, false, null,
+                VerificationStatus.VERIFIED, null, null, null, null,
+                null, null, null, null, null, 0, 0, 0, 0, 0, "Unrated", 0
+        );
+        Map<String, Object> rPayload = ctx.getSupabaseSyncService().buildRestroomPayload(workingUnknownType, "venue-uuid", true);
+        assertNull(rPayload.get("bidet_type"));
     }
 }

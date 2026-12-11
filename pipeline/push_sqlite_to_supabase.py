@@ -190,7 +190,7 @@ def push_sqlite_to_supabase(db_path: Path = DEFAULT_SQLITE_DB, dry_run: bool = F
                     "building_wing": r.get("building_wing") or None,
                     "floor_level": r.get("floor_level"),
                     "landmark_hint": r.get("landmark_hint"),
-                    "bidet_type": r.get("bidet_type") or "NONE",
+                    "bidet_type": r.get("bidet_type") or ("NONE" if (r.get("bidet_status") or "").upper() == "NONE" else None),
                     "has_working_lock": bool(r.get("has_working_lock", 1)),
                     "has_aircon": bool(r.get("has_aircon")),
                     "is_pwd_accessible": bool(r.get("is_pwd_accessible")),
