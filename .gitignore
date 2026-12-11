@@ -30,3 +30,8 @@ __pycache__/
 .venv/
 venv/
 
+# Vercel & Mobile PWA build output
+.vercel/
+dist-web/
+
+
