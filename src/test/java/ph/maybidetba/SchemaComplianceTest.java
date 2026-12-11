@@ -187,4 +187,15 @@ class SchemaComplianceTest {
             assertTrue(combined.contains(expected), "Missing in Supabase migrations: " + expected);
         }
     }
+
+    @Test
+    void dateTimeUtilParsesSqliteAndSupabaseTimestampsSafely() {
+        assertEquals(2026, ph.maybidetba.util.DateTimeUtil.fromIso("2026-12-11T09:57:31").getYear());
+        assertEquals(2026, ph.maybidetba.util.DateTimeUtil.fromIso("2026-12-11 09:57:31").getYear());
+        assertEquals(2026, ph.maybidetba.util.DateTimeUtil.fromIso("2026-12-11T09:57:31.123456+00:00").getYear());
+        assertEquals(2026, ph.maybidetba.util.DateTimeUtil.fromIso("2026-12-11T09:57:31Z").getYear());
+        assertEquals(2026, ph.maybidetba.util.DateTimeUtil.fromIso("2026-12-11").getYear());
+        assertNull(ph.maybidetba.util.DateTimeUtil.fromIso(null));
+        assertNull(ph.maybidetba.util.DateTimeUtil.fromIso("   "));
+    }
 }

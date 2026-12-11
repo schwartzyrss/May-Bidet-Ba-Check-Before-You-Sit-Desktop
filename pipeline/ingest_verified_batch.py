@@ -153,7 +153,7 @@ def upsert_supabase(records: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def upsert_sqlite(records: list[dict[str, Any]], db_path: Path) -> dict[str, int]:
-    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     venues_added = 0
     restrooms_added = 0
     sources_added = 0
