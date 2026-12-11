@@ -130,7 +130,23 @@ public class SupabaseSyncService {
         this.syncStatusListener = listener;
     }
 
+    public static boolean isCloudSyncDisabled() {
+        if (Boolean.getBoolean("maybidetba.disableCloudSync")) {
+            return true;
+        }
+        for (StackTraceElement el : Thread.currentThread().getStackTrace()) {
+            String cn = el.getClassName();
+            if (cn.startsWith("org.junit.") || cn.startsWith("org.apache.maven.surefire.")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean isConfigured() {
+        if (isCloudSyncDisabled()) {
+            return false;
+        }
         String url = appPreferences.getSupabaseUrl();
         String key = appPreferences.getSupabasePublishableKey();
         return url != null && !url.isBlank()
