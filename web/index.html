@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F766E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>May Bidet Ba? — Emergency Finder Mobile</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Sticky Navy Header -->
+  <header class="app-header">
+    <div class="brand-wrap">
+      <div class="brand-badge" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#2DD4BF">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">May Bidet Ba?</h1>
+        <div class="brand-sub">
+          <span id="syncDot" class="sync-dot offline"></span>
+          <span id="syncModeText">Loading...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button id="btnTheme" class="btn-header-pill" type="button" aria-label="Toggle theme">
+        <span id="themeLabel">Dark</span>
+      </button>
+      <button id="btnHeaderAuth" class="btn-header-pill btn-header-accent" type="button">
+        Sign In
+      </button>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Offline Demo Banner (hidden automatically once Supabase Publishable Key is connected) -->
+    <div id="demoBanner" class="mode-banner hidden" style="margin-bottom: 12px;">
+      <span>Offline Demo Data · Add your Supabase Publishable Key in Account tab for live sync.</span>
+      <button id="btnGoConnect" class="btn btn-secondary" style="padding: 5px 10px; font-size: 11.5px;" type="button">Connect</button>
+    </div>
+
+    <!-- ==================== VIEW 1: EMERGENCY FINDER ==================== -->
+    <section id="viewFinder" class="view-panel active">
+      <div class="clay-card">
+        <div class="search-wrap">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="color: var(--text-muted); flex-shrink: 0;">
+            <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+          </svg>
+          <input id="searchInput" type="search" placeholder="Search mall, city, landmark, NLEX..." autocomplete="off" />
+          <button id="btnClearSearch" class="btn-clear hidden" type="button" aria-label="Clear search">✕</button>
+        </div>
+
+        <div class="filter-controls-row">
+          <select id="citySelect" class="clay-select" aria-label="Filter by city">
+            <option value="">All Cities</option>
+          </select>
+          <select id="sortSelect" class="clay-select" aria-label="Sort results">
+            <option value="RATING">Highest Rated</option>
+            <option value="NEAREST">Nearest (GPS)</option>
+            <option value="REVIEWS">Most Reviewed</option>
+            <option value="FEE">Lowest Fee</option>
+            <option value="AZ">Venue A–Z</option>
+          </select>
+          <button id="btnNearMe" class="btn btn-secondary btn-near-me" type="button">📍 Near Me</button>
+        </div>
+
+        <div class="chip-scroll">
+          <button id="chipWorking" class="filter-chip active" type="button">💧 Working Bidet</button>
+          <button id="chipFavorites" class="filter-chip hidden" type="button">★ Favorites</button>
+          <button id="chipFree" class="filter-chip" type="button">🏷 Free Entry</button>
+          <button id="chipPwd" class="filter-chip" type="button">♿ PWD</button>
+          <button id="chipTissue" class="filter-chip" type="button">🧻 Tissue</button>
+          <button id="chipReset" class="filter-chip" type="button">↺ Reset</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+          <span id="resultCount" class="muted-text" style="font-weight:700;">0 restrooms found</span>
+          <span id="gpsStatus" class="muted-text"></span>
+        </div>
+      </div>
+
+      <div id="cardsList" style="display:flex; flex-direction:column; gap:14px;"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: RESTROOM DETAIL ==================== -->
+    <section id="viewDetail" class="view-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <button id="btnBackFinder" class="btn btn-secondary" type="button">← Back to Finder</button>
+        <div class="action-group">
+          <button id="btnDetailStar" class="btn-icon hidden" type="button" aria-label="Toggle favorite">☆</button>
+          <button id="btnDetailShare" class="btn btn-secondary" type="button">Share</button>
+          <button id="btnDetailMaps" class="btn btn-primary" type="button">📍 Maps</button>
+        </div>
+      </div>
+
+      <div id="detailHeaderCard" class="clay-card" style="display:flex; flex-direction:column; gap:10px;"></div>
+
+      <!-- Member Quick Actions -->
+      <div id="detailMemberActions" class="clay-card hidden" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnStillWorking" class="btn btn-checkin" style="flex:1;" type="button">Still Working ✓</button>
+          <button id="btnToggleFlag" class="btn btn-danger" style="flex:1;" type="button">Flag Issue</button>
+        </div>
+        <form id="flagForm" class="hidden" style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+          <select id="flagType" class="clay-select">
+            <option value="BIDET_BROKEN">Bidet Broken</option>
+            <option value="NO_WATER">No Water Supply</option>
+            <option value="FEE_CHANGED">Fee Changed</option>
+            <option value="CLOSED_RENOVATION">Closed / Renovation</option>
+            <option value="FIXED_WORKING">Fixed &amp; Working</option>
+          </select>
+          <textarea id="flagDetails" class="clay-textarea" rows="2" placeholder="Describe the live issue..." required></textarea>
+          <button class="btn btn-danger btn-full" type="submit">Submit Flag</button>
+        </form>
+      </div>
+
+      <!-- Field Reviews & Provenance -->
+      <div class="clay-card" style="display:flex; flex-direction:column; gap:10px;">
+        <h2 class="venue-title">Field Reviews &amp; Reports</h2>
+        <div id="detailFeed" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+
+      <!-- Add Field Review Card -->
+      <div class="clay-card" style="display:flex; flex-direction:column; gap:10px;">
+        <h2 class="venue-title">Add Field Review</h2>
+
+        <div id="guestReviewPrompt" style="text-align:center; padding:12px 6px; display:flex; flex-direction:column; gap:10px; align-items:center;">
+          <p class="muted-text" style="margin:0;">Sign in or create an optional free Member account to post reviews, confirm working bidets, or flag issues.</p>
+          <button id="btnPromptSignIn" class="btn btn-primary" type="button">Sign In / Create Account</button>
+        </div>
+
+        <form id="reviewForm" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="slider-row">
+            <label class="field-label" for="revPoop">Poopability (40%): <strong id="revPoopVal">4</strong> / 5</label>
+            <input id="revPoop" type="range" min="1" max="5" value="4" />
+          </div>
+          <div class="slider-row">
+            <label class="field-label" for="revClean">Cleanliness (30%): <strong id="revCleanVal">4</strong> / 5</label>
+            <input id="revClean" type="range" min="1" max="5" value="4" />
+          </div>
+          <div class="slider-row">
+            <label class="field-label" for="revPress">Water Pressure (30%): <strong id="revPressVal">4</strong> / 5 (0 if no bidet)</label>
+            <input id="revPress" type="range" min="0" max="5" value="4" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="revCrowd">Crowd Level</label>
+            <select id="revCrowd" class="clay-select">
+              <option value="QUIET">Quiet</option>
+              <option value="MODERATE" selected>Moderate</option>
+              <option value="BUSY">Busy</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="revNotes">Field Notes *</label>
+            <textarea id="revNotes" class="clay-textarea" rows="3" placeholder="Pressure, cleanliness, tissue stock, lock condition..." required></textarea>
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Submit Review</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: ADD RESTROOM ==================== -->
+    <section id="viewAdd" class="view-panel">
+      <div id="addGuestGate" class="clay-card hidden" style="text-align:center; padding:26px 18px; display:flex; flex-direction:column; gap:12px; align-items:center;">
+        <h2 class="venue-title">Member Account Required</h2>
+        <p class="muted-text" style="margin:0;">Create a quick free Member account to add new restrooms and sync them to Desktop &amp; Mobile.</p>
+        <button id="btnAddSignIn" class="btn btn-primary" type="button">Sign In / Create Account</button>
+      </div>
+
+      <form id="addRestroomForm" class="clay-card" style="display:flex; flex-direction:column; gap:12px;">
+        <h2 class="venue-title">Add Public Restroom</h2>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="addVenue">Venue Name *</label>
+            <input id="addVenue" class="clay-input" placeholder="e.g., SM Aura Premier" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="addCategory">Category</label>
+            <select id="addCategory" class="clay-select">
+              <option value="MALL">Mall</option>
+              <option value="GAS_STATION">Gas Station / Expressway</option>
+              <option value="CAFE">Cafe</option>
+              <option value="RESTAURANT">Restaurant</option>
+              <option value="HOTEL">Hotel</option>
+              <option value="HOSPITAL">Hospital</option>
+              <option value="TERMINAL">Terminal / Airport</option>
+              <option value="OFFICE">Office / Tower</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="addCity">City / Municipality *</label>
+            <input id="addCity" class="clay-input" placeholder="e.g., Taguig" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="addProvince">Province / Region *</label>
+            <input id="addProvince" class="clay-input" placeholder="e.g., Metro Manila" value="Metro Manila" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="addWing">Building / Wing</label>
+            <input id="addWing" class="clay-input" placeholder="e.g., Bldg. B, Main Mall" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="addFloor">Floor Level *</label>
+            <input id="addFloor" class="clay-input" placeholder="e.g., 2F, GF, B1" required />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="addLandmark">Landmark Hint *</label>
+          <input id="addLandmark" class="clay-input" placeholder="e.g., Near Food Court / Cinema" required />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="addBidet">Bidet Status *</label>
+            <select id="addBidet" class="clay-select">
+              <option value="WORKING">Working Bidet</option>
+              <option value="WEAK_PRESSURE">Weak Pressure</option>
+              <option value="PAY_LOUNGE_ONLY">Pay Lounge / Partial</option>
+              <option value="BROKEN">Broken</option>
+              <option value="NONE">No Bidet</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="addGender">Gender Access</label>
+            <select id="addGender" class="clay-select">
+              <option value="BOTH_SEPARATE">Male &amp; Female (Separate)</option>
+              <option value="ALL_GENDER">All-Gender</option>
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+              <option value="PWD_ONLY">PWD Accessible</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="addFee">Entry Fee (PHP, 0 = Free)</label>
+            <input id="addFee" class="clay-input" type="number" min="0" step="1" value="0" />
+          </div>
+          <div class="field-group" style="justify-content:flex-end;">
+            <button id="btnTagGps" class="btn btn-secondary" type="button">📍 Attach My GPS</button>
+            <span id="addGpsLabel" class="muted-text" style="font-size:11px;"></span>
+          </div>
+        </div>
+
+        <div class="check-grid">
+          <label class="check-pill"><input id="addPwd" type="checkbox" /> PWD Accessible</label>
+          <label class="check-pill"><input id="addTissue" type="checkbox" checked /> Tissue</label>
+          <label class="check-pill"><input id="addSoap" type="checkbox" checked /> Soap</label>
+          <label class="check-pill"><input id="addLock" type="checkbox" checked /> Working Lock</label>
+          <label class="check-pill"><input id="addAircon" type="checkbox" /> Aircon</label>
+        </div>
+
+        <button class="btn btn-primary btn-full" type="submit">Save Restroom</button>
+      </form>
+    </section>
+
+    <!-- ==================== VIEW 4: MEMBER ACCOUNT & CLOUD SYNC ==================== -->
+    <section id="viewAccount" class="view-panel">
+      <!-- Signed-In Member Card -->
+      <div id="memberSignedInCard" class="clay-card hidden" style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <h2 id="memberNameHeading" class="venue-title">Juan Dela Cruz</h2>
+            <p id="memberUserSub" class="venue-sub">@contributor · Member Account</p>
+          </div>
+          <span class="pill pill-mint">Member</span>
+        </div>
+        <button id="btnSignOut" class="btn btn-secondary btn-full" type="button">Sign Out (Return to Guest Mode)</button>
+      </div>
+
+      <!-- Optional Member Sign In / Create Account Card -->
+      <div id="memberAuthCard" class="clay-card" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <h2 id="authTitle" class="venue-title">Member Sign In</h2>
+          <p class="venue-sub">Optional free Member account — no login needed just to search bidets.</p>
+        </div>
+
+        <div class="segment-bar">
+          <button id="segSignIn" class="segment-btn active" type="button">Sign In</button>
+          <button id="segRegister" class="segment-btn" type="button">Create Account</button>
+        </div>
+
+        <div id="authError" class="flag-item hidden"></div>
+
+        <!-- Sign In Form -->
+        <form id="loginForm" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="field-group">
+            <label class="field-label" for="loginUser">Username</label>
+            <input id="loginUser" class="clay-input" placeholder="e.g., contributor" value="contributor" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="loginPass">Password</label>
+            <div class="password-wrap">
+              <input id="loginPass" type="password" placeholder="Enter password (demo: contrib123)" required />
+              <button class="eye-btn" type="button" data-eye-target="loginPass" aria-label="Show password"></button>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Sign In</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="field-group">
+            <label class="field-label" for="regName">Display Name</label>
+            <input id="regName" class="clay-input" placeholder="e.g., Alex Rivera" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="regUser">Username</label>
+            <input id="regUser" class="clay-input" placeholder="3–30 chars (letters, numbers, _, .)" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="regPass">Password</label>
+            <div class="password-wrap">
+              <input id="regPass" type="password" placeholder="Min 6 characters" required />
+              <button class="eye-btn" type="button" data-eye-target="regPass" aria-label="Show password"></button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="regConfirm">Confirm Password</label>
+            <div class="password-wrap">
+              <input id="regConfirm" type="password" placeholder="Repeat password" required />
+              <button class="eye-btn" type="button" data-eye-target="regConfirm" aria-label="Show password"></button>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Create Member Account</button>
+        </form>
+      </div>
+
+      <!-- Supabase Live Sync Connection Card -->
+      <div class="clay-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <h2 class="venue-title">Supabase Live Sync</h2>
+          <span id="cloudPill" class="pill pill-amber">Demo Mode</span>
+        </div>
+        <p class="muted-text" style="margin:0;">
+          Connect with your <strong>Publishable Key</strong> (<code>sb_publishable_...</code>) to share live data with your Desktop app. Never enter a secret key here.
+        </p>
+        <div class="field-group">
+          <label class="field-label" for="cfgUrl">Supabase Project URL</label>
+          <input id="cfgUrl" class="clay-input" placeholder="https://rhcglsyxklgsddbjecrk.supabase.co" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="cfgPubKey">Publishable Key (sb_publishable_...)</label>
+          <div class="password-wrap">
+            <input id="cfgPubKey" type="password" placeholder="Paste SUPABASE_PUBLISHABLE_KEY" />
+            <button class="eye-btn" type="button" data-eye-target="cfgPubKey" aria-label="Show publishable key"></button>
+          </div>
+        </div>
+        <button id="btnSaveCloud" class="btn btn-primary btn-full" type="button">Connect &amp; Sync Now</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Thumb-Friendly Bottom Navigation Bar -->
+  <nav class="bottom-nav" aria-label="Primary navigation">
+    <button class="nav-tab active" data-nav="viewFinder" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+      <span>Finder</span>
+    </button>
+    <button class="nav-tab" data-nav="viewAdd" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 11h4v-2h-4V7h-2v4H7v2h4v4h2v-4z"/></svg>
+      <span>Add CR</span>
+    </button>
+    <button class="nav-tab" data-nav="viewAccount" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.33 0-8 2.17-8 4.5V21h16v-2.5c0-2.33-3.67-4.5-8-4.5z"/></svg>
+      <span id="navAccountLabel">Account</span>
+    </button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./config.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

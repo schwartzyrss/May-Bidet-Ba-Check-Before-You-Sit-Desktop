@@ -1,0 +1,6 @@
+// Public read/write configuration for the Mobile PWA companion.
+// NEVER put SUPABASE_SECRET_KEY (sb_secret_...) here — ONLY SUPABASE_PUBLISHABLE_KEY.
+window.MAYBIDETBA_CONFIG = {
+  SUPABASE_URL: "https://rhcglsyxklgsddbjecrk.supabase.co",
+  SUPABASE_PUBLISHABLE_KEY: ""
+};

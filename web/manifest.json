@@ -1,0 +1,18 @@
+{
+  "name": "May Bidet Ba? : Check Before You Sit",
+  "short_name": "May Bidet Ba?",
+  "description": "Mobile-first Philippine public restroom & bidet finder synced with May Bidet Ba? Desktop.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F172A",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
