@@ -19,10 +19,13 @@
 
     <!-- Restroom selector + header -->
     <VBox styleClass="card" spacing="12.0">
-        <HBox alignment="CENTER_LEFT" spacing="12.0">
+        <HBox alignment="CENTER_LEFT" spacing="10.0">
             <Label text="Select Restroom" styleClass="account-label"/>
-            <ComboBox fx:id="restroomSelector" prefWidth="420.0" HBox.hgrow="ALWAYS"/>
+            <ComboBox fx:id="restroomSelector" prefWidth="340.0" HBox.hgrow="ALWAYS"/>
             <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnFavoriteThis" text="☆" styleClass="btn-star" onAction="#handleToggleFavorite"/>
+            <Button fx:id="btnCopyVerdict" text="Copy Verdict" styleClass="btn-copy-subtle" onAction="#handleCopyVerdict"/>
+            <Button fx:id="btnStillWorking" text="Still Working ✓" styleClass="btn-checkin" onAction="#handleStillWorking"/>
             <Button fx:id="btnEditThis" text="Edit Info" styleClass="btn-secondary" onAction="#handleEdit"/>
             <Button fx:id="btnFlagIssue" text="Flag Issue" styleClass="btn-danger" onAction="#handleFlagIssue"/>
         </HBox>

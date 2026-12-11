@@ -1,8 +1,10 @@
 package ph.maybidetba;
 
+import ph.maybidetba.config.AppPreferences;
 import ph.maybidetba.config.DatabaseManager;
 import ph.maybidetba.config.SessionContext;
 import ph.maybidetba.dao.AuditLogDao;
+import ph.maybidetba.dao.FavoriteDao;
 import ph.maybidetba.dao.RestroomDao;
 import ph.maybidetba.dao.ReviewDao;
 import ph.maybidetba.dao.StatusReportDao;
@@ -14,6 +16,7 @@ import ph.maybidetba.service.DemoSeedService;
 import ph.maybidetba.service.ModerationService;
 import ph.maybidetba.service.PdfGuideService;
 import ph.maybidetba.service.RestroomService;
+import ph.maybidetba.service.SupabaseSyncService;
 
 public class AppContext {
 
@@ -24,7 +27,9 @@ public class AppContext {
     private final ReviewDao reviewDao;
     private final StatusReportDao statusReportDao;
     private final AuditLogDao auditLogDao;
+    private final FavoriteDao favoriteDao;
 
+    private final AppPreferences appPreferences;
     private final SessionContext sessionContext;
     private final RestroomService restroomService;
     private final ModerationService moderationService;
@@ -32,6 +37,7 @@ public class AppContext {
     private final PdfGuideService pdfGuideService;
     private final DataManagerService dataManagerService;
     private final DemoSeedService demoSeedService;
+    private final SupabaseSyncService supabaseSyncService;
 
     public AppContext(DatabaseManager databaseManager) {
         this.databaseManager = databaseManager;
@@ -41,7 +47,9 @@ public class AppContext {
         this.reviewDao = new ReviewDao(databaseManager);
         this.statusReportDao = new StatusReportDao(databaseManager);
         this.auditLogDao = new AuditLogDao(databaseManager);
+        this.favoriteDao = new FavoriteDao(databaseManager);
 
+        this.appPreferences = new AppPreferences();
         this.sessionContext = new SessionContext();
         this.restroomService = new RestroomService(venueDao, restroomDao, reviewDao, auditLogDao);
         this.moderationService = new ModerationService(restroomDao, statusReportDao, auditLogDao);
@@ -49,6 +57,7 @@ public class AppContext {
         this.pdfGuideService = new PdfGuideService();
         this.dataManagerService = new DataManagerService(databaseManager);
         this.demoSeedService = new DemoSeedService(restroomService, moderationService, restroomDao, userDao);
+        this.supabaseSyncService = new SupabaseSyncService(venueDao, restroomDao, auditLogDao);
     }
 
     public DatabaseManager getDatabaseManager() { return databaseManager; }
@@ -58,6 +67,8 @@ public class AppContext {
     public ReviewDao getReviewDao() { return reviewDao; }
     public StatusReportDao getStatusReportDao() { return statusReportDao; }
     public AuditLogDao getAuditLogDao() { return auditLogDao; }
+    public FavoriteDao getFavoriteDao() { return favoriteDao; }
+    public AppPreferences getAppPreferences() { return appPreferences; }
     public SessionContext getSessionContext() { return sessionContext; }
     public RestroomService getRestroomService() { return restroomService; }
     public ModerationService getModerationService() { return moderationService; }
@@ -65,4 +76,5 @@ public class AppContext {
     public PdfGuideService getPdfGuideService() { return pdfGuideService; }
     public DataManagerService getDataManagerService() { return dataManagerService; }
     public DemoSeedService getDemoSeedService() { return demoSeedService; }
+    public SupabaseSyncService getSupabaseSyncService() { return supabaseSyncService; }
 }

@@ -7,6 +7,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -15,15 +16,20 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.Restroom;
+import ph.maybidetba.model.User;
 import ph.maybidetba.util.UiIcons;
+import ph.maybidetba.util.VerdictFormatter;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class EmergencyFinderController implements ViewController {
 
+    private static final String ALL_CITIES = "All Cities";
     private static final String SORT_HIGHEST_RATED = "Highest Rated";
     private static final String SORT_MOST_REVIEWED = "Most Reviewed";
     private static final String SORT_LOWEST_FEE = "Lowest Fee";
@@ -33,10 +39,12 @@ public class EmergencyFinderController implements ViewController {
     @FXML private StackPane searchIconHolder;
     @FXML private TextField searchField;
     @FXML private Button clearSearchBtn;
+    @FXML private ComboBox<String> cityCombo;
     @FXML private ComboBox<String> sortCombo;
     @FXML private Label resultCountLabel;
 
     @FXML private ToggleButton workingBidetToggle;
+    @FXML private ToggleButton favoritesToggle;
     @FXML private ToggleButton freeToggle;
     @FXML private ToggleButton pwdToggle;
     @FXML private ToggleButton tissueToggle;
@@ -44,6 +52,8 @@ public class EmergencyFinderController implements ViewController {
 
     private AppContext context;
     private MainShellController shell;
+    private boolean updatingCities = false;
+    private Set<Long> favoriteIds = new HashSet<>();
 
     @Override
     public void init(AppContext context, MainShellController shell) {
@@ -52,13 +62,28 @@ public class EmergencyFinderController implements ViewController {
 
         searchIconHolder.getChildren().setAll(UiIcons.icon(UiIcons.SEARCH, 15, "search-icon"));
         workingBidetToggle.setGraphic(UiIcons.icon(UiIcons.DROPLET, 13, "chip-icon"));
+        favoritesToggle.setGraphic(UiIcons.icon(UiIcons.STAR, 13, "chip-icon"));
         freeToggle.setGraphic(UiIcons.icon(UiIcons.FREE_TAG, 13, "chip-icon"));
         pwdToggle.setGraphic(UiIcons.icon(UiIcons.ACCESSIBLE, 13, "chip-icon"));
         tissueToggle.setGraphic(UiIcons.icon(UiIcons.TISSUE, 13, "chip-icon"));
 
+        cityCombo.getItems().setAll(ALL_CITIES);
+        cityCombo.getSelectionModel().select(ALL_CITIES);
+        cityCombo.valueProperty().addListener((o, a, b) -> {
+            if (!updatingCities) {
+                refresh();
+            }
+        });
+
         sortCombo.getItems().setAll(SORT_HIGHEST_RATED, SORT_MOST_REVIEWED, SORT_LOWEST_FEE, SORT_VENUE_AZ);
-        sortCombo.getSelectionModel().select(SORT_HIGHEST_RATED);
-        sortCombo.valueProperty().addListener((o, a, b) -> refresh());
+        String savedSort = context.getAppPreferences().getEmergencySortMode();
+        sortCombo.getSelectionModel().select(sortCombo.getItems().contains(savedSort) ? savedSort : SORT_HIGHEST_RATED);
+        sortCombo.valueProperty().addListener((o, a, newSort) -> {
+            if (newSort != null) {
+                context.getAppPreferences().setEmergencySortMode(newSort);
+            }
+            refresh();
+        });
 
         searchField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             searchBox.getStyleClass().remove("search-box-focused");
@@ -68,6 +93,7 @@ public class EmergencyFinderController implements ViewController {
         });
 
         workingBidetToggle.selectedProperty().addListener((o, a, b) -> refresh());
+        favoritesToggle.selectedProperty().addListener((o, a, b) -> refresh());
         freeToggle.selectedProperty().addListener((o, a, b) -> refresh());
         pwdToggle.selectedProperty().addListener((o, a, b) -> refresh());
         tissueToggle.selectedProperty().addListener((o, a, b) -> refresh());
@@ -81,7 +107,56 @@ public class EmergencyFinderController implements ViewController {
 
     @Override
     public void onShow() {
+        loadCities();
+        loadFavorites();
         refresh();
+    }
+
+    @Override
+    public void focusSearch() {
+        searchField.requestFocus();
+        searchField.selectAll();
+    }
+
+    @Override
+    public boolean handleEscape() {
+        if (searchField.isFocused() && !searchField.getText().isEmpty()) {
+            searchField.clear();
+            return true;
+        }
+        return false;
+    }
+
+    private void loadCities() {
+        try {
+            updatingCities = true;
+            String previous = cityCombo.getValue();
+            List<String> items = new ArrayList<>();
+            items.add(ALL_CITIES);
+            items.addAll(context.getRestroomService().findDistinctCities());
+            cityCombo.getItems().setAll(items);
+            if (previous != null && items.contains(previous)) {
+                cityCombo.getSelectionModel().select(previous);
+            } else {
+                cityCombo.getSelectionModel().select(ALL_CITIES);
+            }
+        } catch (SQLException ignored) {
+        } finally {
+            updatingCities = false;
+        }
+    }
+
+    private void loadFavorites() {
+        User current = context.getSessionContext().getCurrentUser();
+        if (current == null) {
+            favoriteIds = new HashSet<>();
+            return;
+        }
+        try {
+            favoriteIds = context.getFavoriteDao().findFavoriteRestroomIds(current.id());
+        } catch (SQLException ignored) {
+            favoriteIds = new HashSet<>();
+        }
     }
 
     @FXML
@@ -93,9 +168,11 @@ public class EmergencyFinderController implements ViewController {
     @FXML
     private void handleReset() {
         workingBidetToggle.setSelected(false);
+        favoritesToggle.setSelected(false);
         freeToggle.setSelected(false);
         pwdToggle.setSelected(false);
         tissueToggle.setSelected(false);
+        cityCombo.getSelectionModel().select(ALL_CITIES);
         sortCombo.getSelectionModel().select(SORT_HIGHEST_RATED);
         searchField.clear();
         refresh();
@@ -110,8 +187,23 @@ public class EmergencyFinderController implements ViewController {
                     tissueToggle.isSelected(),
                     searchField.getText()
             );
-            List<Restroom> sorted = applySort(raw);
-            renderCards(sorted);
+
+            String selectedCity = cityCombo.getValue();
+            boolean filterCity = selectedCity != null && !ALL_CITIES.equals(selectedCity);
+            boolean onlyFavorites = favoritesToggle.isSelected();
+
+            List<Restroom> filtered = new ArrayList<>();
+            for (Restroom r : raw) {
+                if (filterCity && (r.venueCity() == null || !r.venueCity().equalsIgnoreCase(selectedCity))) {
+                    continue;
+                }
+                if (onlyFavorites && !favoriteIds.contains(r.id())) {
+                    continue;
+                }
+                filtered.add(r);
+            }
+
+            renderCards(applySort(filtered));
         } catch (SQLException e) {
             shell.setStatus("Failed to load emergency results: " + e.getMessage());
         }
@@ -144,7 +236,9 @@ public class EmergencyFinderController implements ViewController {
             emptyBox.getStyleClass().add("card");
             Label title = new Label("No matching restrooms found");
             title.getStyleClass().add("card-title");
-            Label hint = new Label("Try toggling off a filter chip, clearing your search query, or submitting a new restroom.");
+            Label hint = new Label(favoritesToggle.isSelected()
+                    ? "You haven't starred any matching restrooms yet. Click ☆ on any restroom card to bookmark it."
+                    : "Try toggling off a filter chip, selecting All Cities, or clearing your search query.");
             hint.getStyleClass().add("text-muted");
             hint.setWrapText(true);
             emptyBox.getChildren().addAll(title, hint);
@@ -183,26 +277,15 @@ public class EmergencyFinderController implements ViewController {
         FlowPane amenityBar = new FlowPane(6, 6);
         amenityBar.setAlignment(Pos.CENTER_LEFT);
 
-        // Fee chip (distinct accent for Free vs amber for Paid)
         Label feeChip = new Label(r.isFree() ? "Free" : String.format("PHP %.0f", r.accessFeePhp()));
         feeChip.getStyleClass().addAll("amenity-chip", r.isFree() ? "amenity-chip-free" : "amenity-chip-paid");
         amenityBar.getChildren().add(feeChip);
 
-        if (r.pwdAccessible()) {
-            amenityBar.getChildren().add(amenityChip("PWD"));
-        }
-        if (r.hasTissue()) {
-            amenityBar.getChildren().add(amenityChip("Tissue"));
-        }
-        if (r.hasSoap()) {
-            amenityBar.getChildren().add(amenityChip("Soap"));
-        }
-        if (r.hasWorkingLock()) {
-            amenityBar.getChildren().add(amenityChip("Lock"));
-        }
-        if (r.hasAircon()) {
-            amenityBar.getChildren().add(amenityChip("Aircon"));
-        }
+        if (r.pwdAccessible()) amenityBar.getChildren().add(amenityChip("PWD"));
+        if (r.hasTissue()) amenityBar.getChildren().add(amenityChip("Tissue"));
+        if (r.hasSoap()) amenityBar.getChildren().add(amenityChip("Soap"));
+        if (r.hasWorkingLock()) amenityBar.getChildren().add(amenityChip("Lock"));
+        if (r.hasAircon()) amenityBar.getChildren().add(amenityChip("Aircon"));
 
         Label reviewChip = new Label(r.reviewCount() + (r.reviewCount() == 1 ? " review" : " reviews"));
         reviewChip.getStyleClass().addAll("amenity-chip", "amenity-chip-muted");
@@ -210,7 +293,7 @@ public class EmergencyFinderController implements ViewController {
 
         leftCol.getChildren().addAll(venueLabel, locationLabel, amenityBar);
 
-        // Right Zone: Consistently Aligned Semantic Status Badges + Low-Noise Action
+        // Right Zone: Aligned Semantic Badges + Compact Utility Actions (Star, Copy, Inspect)
         VBox rightCol = new VBox(8);
         rightCol.setAlignment(Pos.CENTER_RIGHT);
         rightCol.setMinWidth(Region.USE_PREF_SIZE);
@@ -232,6 +315,32 @@ public class EmergencyFinderController implements ViewController {
 
         badgeCluster.getChildren().addAll(bidetPill, scorePill, statusPill);
 
+        HBox actionRow = new HBox(7);
+        actionRow.setAlignment(Pos.CENTER_RIGHT);
+
+        boolean isFav = favoriteIds.contains(r.id());
+        Button starBtn = new Button(isFav ? "★" : "☆");
+        starBtn.getStyleClass().add("btn-star");
+        if (isFav) {
+            starBtn.getStyleClass().add("btn-star-active");
+        }
+        starBtn.setTooltip(new Tooltip(isFav ? "Remove from Favorites" : "Save to Favorites"));
+        starBtn.setOnAction(e -> {
+            e.consume();
+            handleToggleFavorite(r);
+        });
+
+        Button copyBtn = new Button("Copy");
+        copyBtn.getStyleClass().add("btn-copy-subtle");
+        copyBtn.setTooltip(new Tooltip("Copy shareable verdict to clipboard"));
+        copyBtn.setOnAction(e -> {
+            e.consume();
+            shell.copyToClipboard(
+                    VerdictFormatter.formatShareableVerdict(r),
+                    "Copied verdict for " + r.venueName() + " to clipboard."
+            );
+        });
+
         Button inspectBtn = new Button("Inspect →");
         inspectBtn.getStyleClass().add("btn-ghost-accent");
         inspectBtn.setOnAction(e -> {
@@ -239,10 +348,31 @@ public class EmergencyFinderController implements ViewController {
             shell.openRestroomDetail(r.id());
         });
 
-        rightCol.getChildren().addAll(badgeCluster, inspectBtn);
+        actionRow.getChildren().addAll(starBtn, copyBtn, inspectBtn);
+        rightCol.getChildren().addAll(badgeCluster, actionRow);
 
         card.getChildren().addAll(leftCol, rightCol);
         return card;
+    }
+
+    private void handleToggleFavorite(Restroom r) {
+        User current = context.getSessionContext().getCurrentUser();
+        if (current == null) {
+            return;
+        }
+        try {
+            boolean nowFav = context.getFavoriteDao().toggle(current.id(), r.id());
+            if (nowFav) {
+                favoriteIds.add(r.id());
+                shell.setStatus("Starred " + r.venueName() + " in Favorites.");
+            } else {
+                favoriteIds.remove(r.id());
+                shell.setStatus("Removed " + r.venueName() + " from Favorites.");
+            }
+            refresh();
+        } catch (SQLException e) {
+            shell.setStatus("Failed to update favorite: " + e.getMessage());
+        }
     }
 
     private Label amenityChip(String text) {

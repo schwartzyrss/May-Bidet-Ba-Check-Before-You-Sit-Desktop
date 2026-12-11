@@ -135,6 +135,12 @@ public class RestroomDao {
     private static final String SQL_UPDATE_BIDET_STATUS =
             "UPDATE restrooms SET bidet_status = ?, updated_at = ? WHERE id = ?";
 
+    private static final String SQL_DISTINCT_CITIES =
+            "SELECT DISTINCT v.city_municipality FROM venues v " +
+            "JOIN restrooms r ON r.venue_id = v.id " +
+            "WHERE r.verification_status != 'ARCHIVED' AND TRIM(v.city_municipality) != '' " +
+            "ORDER BY LOWER(v.city_municipality) ASC";
+
     private final DatabaseManager db;
 
     public RestroomDao(DatabaseManager db) {
@@ -300,6 +306,21 @@ public class RestroomDao {
             ps.setLong(3, id);
             ps.executeUpdate();
         }
+    }
+
+    public List<String> findDistinctCities() throws SQLException {
+        List<String> cities = new ArrayList<>();
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SQL_DISTINCT_CITIES);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String c = rs.getString(1);
+                if (c != null && !c.isBlank()) {
+                    cities.add(c.trim());
+                }
+            }
+        }
+        return cities;
     }
 
     private Restroom mapRow(ResultSet rs) throws SQLException {

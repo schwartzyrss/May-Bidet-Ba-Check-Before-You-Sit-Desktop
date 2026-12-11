@@ -35,7 +35,16 @@
 
         <Label text="CONTRIBUTE &amp; MANAGE" styleClass="nav-section-label"/>
         <Button fx:id="navForm" text="Add / Edit Restroom" styleClass="nav-button" onAction="#showAddForm"/>
-        <Button fx:id="navModeration" text="Moderation Queue" styleClass="nav-button" onAction="#showModeration"/>
+        <Button fx:id="navModeration" text="" styleClass="nav-button" onAction="#showModeration">
+            <graphic>
+                <HBox alignment="CENTER_LEFT" spacing="10.0" maxWidth="Infinity">
+                    <StackPane fx:id="navModIconHolder"/>
+                    <Label text="Moderation Queue" style="-fx-text-fill: inherit;"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="navModBadge" text="0" styleClass="nav-badge-count" visible="false" managed="false"/>
+                </HBox>
+            </graphic>
+        </Button>
 
         <Label text="TOOLS &amp; DATA" styleClass="nav-section-label"/>
         <Button fx:id="navStudio" text="Social Card &amp; PDF Studio" styleClass="nav-button" onAction="#showStudio"/>

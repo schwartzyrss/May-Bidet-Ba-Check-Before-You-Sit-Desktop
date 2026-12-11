@@ -12,7 +12,12 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -32,13 +37,13 @@ import java.util.Map;
 public class MainShellController {
 
     public enum ViewKey {
-        EMERGENCY("/fxml/emergency_finder.fxml", "Emergency Finder", "Filter fast by Working Bidet, Free, PWD, Tissue, and City/Venue"),
-        DIRECTORY("/fxml/restroom_directory.fxml", "Restroom Directory", "Sortable master directory with quick detail drawer"),
-        DETAIL("/fxml/restroom_detail.fxml", "Restroom Detail & Field Reviews", "Weighted score breakdown, citizen reviews, and issue flagging"),
+        EMERGENCY("/fxml/emergency_finder.fxml", "Emergency Finder", "Filter fast by Working Bidet, City, Favorites, Free, PWD, and Tissue"),
+        DIRECTORY("/fxml/restroom_directory.fxml", "Restroom Directory", "Live overview metrics, sortable master table, and quick detail drawer"),
+        DETAIL("/fxml/restroom_detail.fxml", "Restroom Detail & Field Reviews", "Weighted score breakdown, quick check-in, reviews, and issue flagging"),
         FORM("/fxml/restroom_form.fxml", "Add / Edit Restroom", "Submit new restrooms with duplicate venue check and photo attachment"),
         MODERATION("/fxml/moderation_queue.fxml", "Moderation Queue", "Role-gated approval of pending submissions and open status flags"),
         STUDIO("/fxml/studio.fxml", "Social Card & Guide Studio", "Export branded PNG review cards and filtered PDF field guides"),
-        SETTINGS("/fxml/settings.fxml", "Settings & Data Manager", "SQLite backup/restore, CSV export, and audit log");
+        SETTINGS("/fxml/settings.fxml", "Settings & Data Manager", "SQLite backup/restore, Supabase read-only sync, CSV export, and audit log");
 
         final String fxmlPath;
         final String title;
@@ -57,6 +62,8 @@ public class MainShellController {
     @FXML private Button navDetail;
     @FXML private Button navForm;
     @FXML private Button navModeration;
+    @FXML private StackPane navModIconHolder;
+    @FXML private Label navModBadge;
     @FXML private Button navStudio;
     @FXML private Button navSettings;
 
@@ -96,8 +103,9 @@ public class MainShellController {
                 ViewKey.SETTINGS, navSettings
         );
 
-        setupSidebarIcons();
+        setupSidebarIconsAndTooltips();
         updateThemeToggleButton(context.getSessionContext().isDarkTheme());
+        installKeyboardShortcuts();
 
         Path dbPath = context.getDatabaseManager().getDbFilePath();
         sidebarDbLabel.setText(dbPath.getFileName() != null ? dbPath.getFileName().toString() : dbPath.toString());
@@ -108,6 +116,7 @@ public class MainShellController {
         userSwitcherCombo.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null && (oldVal == null || oldVal.id() != newVal.id())) {
                 context.getSessionContext().setCurrentUser(newVal);
+                context.getAppPreferences().setLastUsername(newVal.username());
                 setStatus("Switched account to " + newVal.displayName() + " (" + newVal.role().getLabel() + ")");
                 ViewController active = getActiveController();
                 if (active != null) {
@@ -122,6 +131,7 @@ public class MainShellController {
             freshnessBannerBox.setManaged(true);
         }
 
+        refreshQueueBadge();
         navigateTo(ViewKey.EMERGENCY);
 
         if (seededDemo) {
@@ -129,15 +139,91 @@ public class MainShellController {
         }
     }
 
-    private void setupSidebarIcons() {
+    private void setupSidebarIconsAndTooltips() {
         brandBadgeHolder.getChildren().setAll(UiIcons.icon(UiIcons.DROPLET, 18, "brand-icon-svg"));
         navEmergency.setGraphic(UiIcons.icon(UiIcons.BOLT, 15, "nav-icon"));
         navDirectory.setGraphic(UiIcons.icon(UiIcons.LIST_GRID, 15, "nav-icon"));
         navDetail.setGraphic(UiIcons.icon(UiIcons.STAR, 15, "nav-icon"));
         navForm.setGraphic(UiIcons.icon(UiIcons.PLUS_CIRCLE, 15, "nav-icon"));
-        navModeration.setGraphic(UiIcons.icon(UiIcons.SHIELD_CHECK, 15, "nav-icon"));
+        navModIconHolder.getChildren().setAll(UiIcons.icon(UiIcons.SHIELD_CHECK, 15, "nav-icon"));
         navStudio.setGraphic(UiIcons.icon(UiIcons.SPARKLES, 15, "nav-icon"));
         navSettings.setGraphic(UiIcons.icon(UiIcons.SLIDERS, 15, "nav-icon"));
+
+        navEmergency.setTooltip(new Tooltip("Emergency Finder (Ctrl+1)"));
+        navDirectory.setTooltip(new Tooltip("Restroom Directory (Ctrl+2)"));
+        navDetail.setTooltip(new Tooltip("Detail & Field Reviews (Ctrl+3)"));
+        navForm.setTooltip(new Tooltip("Add / Edit Restroom (Ctrl+4 or Ctrl+N)"));
+        navModeration.setTooltip(new Tooltip("Moderation Queue (Ctrl+5)"));
+        navStudio.setTooltip(new Tooltip("Social Card & PDF Studio (Ctrl+6)"));
+        navSettings.setTooltip(new Tooltip("Settings & Data Manager (Ctrl+7)"));
+        themeToggleButton.setTooltip(new Tooltip("Toggle Light / Dark Theme (Ctrl+Shift+T)"));
+    }
+
+    private void installKeyboardShortcuts() {
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.isControlDown() && event.isShiftDown() && event.getCode() == KeyCode.T) {
+                handleToggleTheme();
+                event.consume();
+                return;
+            }
+            if (event.isControlDown() && !event.isShiftDown() && !event.isAltDown()) {
+                switch (event.getCode()) {
+                    case DIGIT1 -> { navigateTo(ViewKey.EMERGENCY); event.consume(); }
+                    case DIGIT2 -> { navigateTo(ViewKey.DIRECTORY); event.consume(); }
+                    case DIGIT3 -> { navigateTo(ViewKey.DETAIL); event.consume(); }
+                    case DIGIT4, N -> { openNewRestroomForm(); event.consume(); }
+                    case DIGIT5 -> { navigateTo(ViewKey.MODERATION); event.consume(); }
+                    case DIGIT6 -> { navigateTo(ViewKey.STUDIO); event.consume(); }
+                    case DIGIT7 -> { navigateTo(ViewKey.SETTINGS); event.consume(); }
+                    case F -> {
+                        ViewController active = getActiveController();
+                        if (active != null) active.focusSearch();
+                        event.consume();
+                    }
+                    default -> {}
+                }
+                return;
+            }
+            if (event.getCode() == KeyCode.SLASH && !(scene.getFocusOwner() instanceof TextInputControl)) {
+                ViewController active = getActiveController();
+                if (active != null) {
+                    active.focusSearch();
+                    event.consume();
+                }
+                return;
+            }
+            if (event.getCode() == KeyCode.ESCAPE) {
+                ViewController active = getActiveController();
+                if (active != null && active.handleEscape()) {
+                    event.consume();
+                } else if (toastBanner.isVisible()) {
+                    handleDismissToast();
+                    event.consume();
+                }
+            }
+        });
+    }
+
+    public void refreshQueueBadge() {
+        try {
+            int count = context.getModerationService().getTotalActionableQueueCount();
+            if (count > 0) {
+                navModBadge.setText(count > 99 ? "99+" : String.valueOf(count));
+                navModBadge.setVisible(true);
+                navModBadge.setManaged(true);
+            } else {
+                navModBadge.setVisible(false);
+                navModBadge.setManaged(false);
+            }
+        } catch (SQLException ignored) {
+        }
+    }
+
+    public void copyToClipboard(String text, String toastMessage) {
+        ClipboardContent content = new ClipboardContent();
+        content.putString(text);
+        Clipboard.getSystemClipboard().setContent(content);
+        setStatus(toastMessage);
     }
 
     private void configureAccountSwitcher() {
@@ -184,6 +270,7 @@ public class MainShellController {
     private void handleToggleTheme() {
         boolean nextDark = !context.getSessionContext().isDarkTheme();
         context.getSessionContext().setDarkTheme(nextDark);
+        context.getAppPreferences().setDarkTheme(nextDark);
         String themeCss = nextDark ? "/css/dark.css" : "/css/light.css";
         scene.getStylesheets().setAll(
                 getClass().getResource(themeCss).toExternalForm(),
@@ -241,6 +328,7 @@ public class MainShellController {
             headerTitleLabel.setText(key.title);
             headerSubtitleLabel.setText(key.subtitle);
             updateNavStyles(key);
+            refreshQueueBadge();
             controllerCache.get(key).onShow();
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load view: " + key.fxmlPath, e);

@@ -912,3 +912,123 @@
     -fx-padding: 24;
     -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.30), 16, 0, 0, 6);
 }
+
+/* ---------- Sidebar Queue Badge, Favorites, Copy, Check-In & KPI Strip ---------- */
+
+.nav-badge-count {
+    -fx-background-color: #D97706;
+    -fx-text-fill: #FFFFFF;
+    -fx-background-radius: 10;
+    -fx-padding: 1 7 1 7;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+}
+
+.btn-star {
+    -fx-background-color: transparent;
+    -fx-text-fill: -color-text-muted;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-font-size: 13px;
+    -fx-padding: 4 9 4 9;
+    -fx-cursor: hand;
+}
+
+.btn-star:hover {
+    -fx-border-color: #D97706;
+    -fx-text-fill: #D97706;
+}
+
+.btn-star-active {
+    -fx-background-color: -color-gold-bg;
+    -fx-border-color: -color-gold-border;
+    -fx-text-fill: -color-gold-text;
+    -fx-font-weight: bold;
+}
+
+.btn-copy-subtle {
+    -fx-background-color: transparent;
+    -fx-text-fill: -color-text-secondary;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 10 6 10;
+    -fx-cursor: hand;
+}
+
+.btn-copy-subtle:hover {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-strong;
+    -fx-text-fill: -color-text-primary;
+}
+
+.btn-checkin {
+    -fx-background-color: -color-ok-bg;
+    -fx-text-fill: -color-ok-text;
+    -fx-border-color: -color-ok-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-font-weight: bold;
+    -fx-padding: 7 13 7 13;
+    -fx-cursor: hand;
+}
+
+.btn-checkin:hover {
+    -fx-background-color: -color-accent;
+    -fx-border-color: -color-accent;
+    -fx-text-fill: -color-text-inverse;
+}
+
+.kpi-card {
+    -fx-background-color: -color-bg-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -color-border;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 14 10 14;
+    -fx-spacing: 2;
+}
+
+.kpi-card-clickable {
+    -fx-cursor: hand;
+}
+
+.kpi-card-clickable:hover {
+    -fx-border-color: -color-accent;
+    -fx-background-color: -color-bg-surface-hover;
+}
+
+.kpi-label {
+    -fx-text-fill: -color-text-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.kpi-value {
+    -fx-text-fill: -color-text-primary;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.kpi-value-ok {
+    -fx-text-fill: -color-ok-text;
+}
+
+.kpi-value-verified {
+    -fx-text-fill: -color-verified-text;
+}
+
+.kpi-value-warn {
+    -fx-text-fill: -color-warn-text;
+}
+
+.kpi-sub {
+    -fx-text-fill: -color-text-muted;
+    -fx-font-size: 11px;
+}

@@ -17,15 +17,28 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import ph.maybidetba.AppContext;
+import ph.maybidetba.model.BidetStatus;
 import ph.maybidetba.model.Restroom;
+import ph.maybidetba.model.VerificationStatus;
 import ph.maybidetba.util.DateTimeUtil;
 import ph.maybidetba.util.UiIcons;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Objects;
 
 public class RestroomDirectoryController implements ViewController {
+
+    @FXML private Label kpiTotalLabel;
+    @FXML private Label kpiCitiesLabel;
+    @FXML private Label kpiWorkingPctLabel;
+    @FXML private Label kpiWorkingCountLabel;
+    @FXML private Label kpiVerifiedLabel;
+    @FXML private Label kpiFreeLabel;
+    @FXML private VBox kpiAttentionCard;
+    @FXML private Label kpiAttentionLabel;
 
     @FXML private HBox filterBox;
     @FXML private StackPane filterIconHolder;
@@ -160,12 +173,61 @@ public class RestroomDirectoryController implements ViewController {
         try {
             List<Restroom> all = context.getRestroomService().findAll();
             masterList.setAll(all);
+            updateKpiStrip(all);
             if (!all.isEmpty() && directoryTable.getSelectionModel().getSelectedItem() == null) {
                 directoryTable.getSelectionModel().selectFirst();
             }
         } catch (SQLException e) {
             shell.setStatus("Failed to load directory: " + e.getMessage());
         }
+    }
+
+    @Override
+    public void focusSearch() {
+        filterField.requestFocus();
+        filterField.selectAll();
+    }
+
+    @Override
+    public boolean handleEscape() {
+        if (filterField.isFocused() && !filterField.getText().isEmpty()) {
+            filterField.clear();
+            return true;
+        }
+        return false;
+    }
+
+    private void updateKpiStrip(List<Restroom> all) throws SQLException {
+        List<Restroom> active = all.stream()
+                .filter(r -> r.verificationStatus() != VerificationStatus.ARCHIVED)
+                .toList();
+        int total = active.size();
+        long cities = active.stream()
+                .map(Restroom::venueCity)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(String::toLowerCase)
+                .distinct()
+                .count();
+        long working = active.stream().filter(r -> r.bidetStatus() == BidetStatus.WORKING).count();
+        long verified = active.stream().filter(r -> r.verificationStatus() == VerificationStatus.VERIFIED).count();
+        long free = active.stream().filter(Restroom::isFree).count();
+        int workingPct = total == 0 ? 0 : (int) Math.round((working * 100.0) / total);
+        int attention = context.getModerationService().getTotalActionableQueueCount();
+
+        kpiTotalLabel.setText(String.valueOf(total));
+        kpiCitiesLabel.setText(cities + (cities == 1 ? " city covered" : " cities covered"));
+        kpiWorkingPctLabel.setText(workingPct + "%");
+        kpiWorkingCountLabel.setText(working + " of " + total + " working");
+        kpiVerifiedLabel.setText(String.valueOf(verified));
+        kpiFreeLabel.setText(free + " free entry");
+        kpiAttentionLabel.setText(String.valueOf(attention));
+    }
+
+    @FXML
+    private void handleOpenModeration() {
+        shell.navigateTo(MainShellController.ViewKey.MODERATION);
     }
 
     private void updateDrawer(Restroom r) {

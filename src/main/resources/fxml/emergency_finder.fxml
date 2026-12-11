@@ -8,7 +8,6 @@
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
@@ -17,28 +16,34 @@
 
     <!-- Modern Filter & Search Toolbar Card -->
     <VBox styleClass="card" spacing="12.0">
-        <!-- Row 1: Search Bar with Inline Clear + Sort Dropdown + Result Count -->
+        <!-- Row 1: Search Bar with Inline Clear + City Quick Filter + Sort + Result Count -->
         <HBox alignment="CENTER_LEFT" spacing="10.0">
             <HBox fx:id="searchBox" styleClass="search-box" HBox.hgrow="ALWAYS">
                 <StackPane fx:id="searchIconHolder"/>
-                <TextField fx:id="searchField" promptText="Search city, mall, landmark, or expressway..."
+                <TextField fx:id="searchField" promptText="Search mall, landmark, or expressway... (Ctrl+F)"
                            styleClass="search-input-bare" HBox.hgrow="ALWAYS"/>
                 <Button fx:id="clearSearchBtn" text="✕" styleClass="btn-icon-clear"
                         visible="false" managed="false" onAction="#handleClearSearch"/>
             </HBox>
 
             <HBox alignment="CENTER_LEFT" spacing="6.0">
+                <Label text="City" styleClass="account-label"/>
+                <ComboBox fx:id="cityCombo" prefWidth="150.0"/>
+            </HBox>
+
+            <HBox alignment="CENTER_LEFT" spacing="6.0">
                 <Label text="Sort" styleClass="account-label"/>
-                <ComboBox fx:id="sortCombo" prefWidth="156.0"/>
+                <ComboBox fx:id="sortCombo" prefWidth="150.0"/>
             </HBox>
 
             <Label fx:id="resultCountLabel" text="0 restrooms" styleClass="result-count-pill"/>
         </HBox>
 
-        <!-- Row 2: Tactile Toggle Filter Chips + Reset -->
+        <!-- Row 2: Tactile Toggle Filter Chips (incl. Favorites) + Reset -->
         <HBox alignment="CENTER_LEFT" spacing="10.0">
             <FlowPane hgap="8.0" vgap="8.0" HBox.hgrow="ALWAYS">
                 <ToggleButton fx:id="workingBidetToggle" text="Working Bidet" selected="true" styleClass="filter-chip"/>
+                <ToggleButton fx:id="favoritesToggle" text="Favorites" styleClass="filter-chip"/>
                 <ToggleButton fx:id="freeToggle" text="Free Entry" styleClass="filter-chip"/>
                 <ToggleButton fx:id="pwdToggle" text="PWD Accessible" styleClass="filter-chip"/>
                 <ToggleButton fx:id="tissueToggle" text="Tissue Available" styleClass="filter-chip"/>

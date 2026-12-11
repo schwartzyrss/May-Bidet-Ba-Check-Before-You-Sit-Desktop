@@ -49,6 +49,10 @@ public class ModerationService {
         return statusReportDao.findByRestroomId(restroomId);
     }
 
+    public int getTotalActionableQueueCount() throws SQLException {
+        return getPendingSubmissions().size() + getRecheckRestrooms().size() + getOpenFlags().size();
+    }
+
     public StatusReport flagIssue(long restroomId, User actor, FlagIssueType issueType, String details) throws SQLException {
         return flagIssue(restroomId, actor, issueType, details, LocalDateTime.now());
     }

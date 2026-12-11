@@ -1,14 +1,18 @@
 package ph.maybidetba.controller;
 
 import javafx.beans.property.SimpleStringProperty;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.stage.FileChooser;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.AuditLog;
 import ph.maybidetba.model.Restroom;
+import ph.maybidetba.service.SupabaseSyncService;
 import ph.maybidetba.util.AlertUtil;
 import ph.maybidetba.util.DateTimeUtil;
 
@@ -19,6 +23,11 @@ import java.util.List;
 public class SettingsController implements ViewController {
 
     @FXML private Label dbPathLabel;
+    @FXML private TextField supabaseUrlField;
+    @FXML private TextField supabasePubKeyField;
+    @FXML private Button btnSyncSupabase;
+    @FXML private Label syncStatusLabel;
+
     @FXML private TableView<AuditLog> auditTable;
     @FXML private TableColumn<AuditLog, String> colAuditTime;
     @FXML private TableColumn<AuditLog, String> colAuditActor;
@@ -35,6 +44,8 @@ public class SettingsController implements ViewController {
         this.shell = shell;
 
         dbPathLabel.setText("Database: " + context.getDatabaseManager().getDbFilePath().toAbsolutePath());
+        supabaseUrlField.setText(context.getAppPreferences().getSupabaseUrl());
+        supabasePubKeyField.setText(context.getAppPreferences().getSupabasePublishableKey());
 
         colAuditTime.setCellValueFactory(d -> new SimpleStringProperty(DateTimeUtil.formatDisplay(d.getValue().createdAt())));
         colAuditActor.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().actorName()));
@@ -55,6 +66,54 @@ public class SettingsController implements ViewController {
         } catch (SQLException e) {
             shell.setStatus("Failed to load audit logs: " + e.getMessage());
         }
+    }
+
+    @FXML
+    private void handleSyncSupabase() {
+        String url = supabaseUrlField.getText();
+        String pubKey = supabasePubKeyField.getText();
+        try {
+            context.getSupabaseSyncService().validateReadOnlyCredentials(url, pubKey);
+            context.getAppPreferences().setSupabaseUrl(url);
+            context.getAppPreferences().setSupabasePublishableKey(pubKey);
+        } catch (Exception ex) {
+            AlertUtil.showError("Supabase Configuration Error", ex.getMessage());
+            return;
+        }
+
+        btnSyncSupabase.setDisable(true);
+        syncStatusLabel.setText("Syncing from Supabase...");
+
+        Task<SupabaseSyncService.SyncResult> task = new Task<>() {
+            @Override
+            protected SupabaseSyncService.SyncResult call() throws Exception {
+                return context.getSupabaseSyncService().syncFromSupabase(
+                        url, pubKey, context.getSessionContext().getCurrentUser());
+            }
+        };
+
+        task.setOnSucceeded(ev -> {
+            btnSyncSupabase.setDisable(false);
+            SupabaseSyncService.SyncResult res = task.getValue();
+            String msg = String.format("Synced %d imported (%d new venues, %d already local)",
+                    res.restroomsImported(), res.venuesCreated(), res.skippedDuplicates());
+            syncStatusLabel.setText(msg);
+            loadAuditLogs();
+            shell.refreshQueueBadge();
+            shell.setStatus("Supabase sync complete: " + msg);
+        });
+
+        task.setOnFailed(ev -> {
+            btnSyncSupabase.setDisable(false);
+            Throwable err = task.getException();
+            String msg = err != null ? err.getMessage() : "Unknown sync error";
+            syncStatusLabel.setText("Sync failed");
+            AlertUtil.showError("Supabase Sync Error", msg);
+        });
+
+        Thread worker = new Thread(task, "supabase-sync-worker");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     @FXML
@@ -93,6 +152,7 @@ public class SettingsController implements ViewController {
         try {
             context.getDataManagerService().restoreDatabase(file.toPath());
             loadAuditLogs();
+            shell.refreshQueueBadge();
             shell.setStatus("Database restored from " + file.getAbsolutePath());
             AlertUtil.showInfo("Restore Complete", "Database restored successfully.");
         } catch (Exception e) {
@@ -125,6 +185,7 @@ public class SettingsController implements ViewController {
         try {
             int updated = context.getRestroomService().runFreshnessSweep();
             loadAuditLogs();
+            shell.refreshQueueBadge();
             shell.setStatus("Freshness sweep complete: " + updated + " restroom(s) marked NEEDS_RECHECK.");
             AlertUtil.showInfo("Freshness Sweep", updated + " verified restroom(s) older than 180 days were marked NEEDS_RECHECK.");
         } catch (SQLException e) {

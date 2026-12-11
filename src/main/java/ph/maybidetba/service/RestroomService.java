@@ -100,6 +100,30 @@ public class RestroomService {
         return restroomDao.findEmergency(workingBidetOnly, freeOnly, pwdOnly, tissueOnly, query);
     }
 
+    public List<String> findDistinctCities() throws SQLException {
+        return restroomDao.findDistinctCities();
+    }
+
+    /**
+     * One-click "Still Working" quick check-in: refreshes last_verified_at so active restrooms
+     * stay fresh past the 180-day threshold without requiring a full review.
+     */
+    public Restroom confirmStillWorking(long restroomId, User actor) throws SQLException {
+        if (actor != null && actor.role() != null && !actor.role().canContribute()) {
+            throw new SecurityException("Viewer accounts cannot check in. Switch to Contributor or higher.");
+        }
+        Restroom existing = restroomDao.findById(restroomId)
+                .orElseThrow(() -> new IllegalArgumentException("Restroom #" + restroomId + " not found."));
+        VerificationStatus nextStatus = existing.verificationStatus() == VerificationStatus.NEEDS_RECHECK
+                ? VerificationStatus.VERIFIED
+                : existing.verificationStatus();
+        LocalDateTime now = LocalDateTime.now();
+        restroomDao.updateVerificationStatus(restroomId, nextStatus, now);
+        logAudit(actor, "CONFIRM_WORKING", "restrooms", restroomId,
+                "Quick check-in confirmed restroom #" + restroomId + " is still working.");
+        return restroomDao.findById(restroomId).orElse(existing);
+    }
+
     public List<Review> findReviews(long restroomId) throws SQLException {
         return reviewDao.findByRestroomId(restroomId);
     }

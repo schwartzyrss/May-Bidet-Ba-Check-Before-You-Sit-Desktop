@@ -122,6 +122,7 @@ public class ModerationQueueController implements ViewController {
         try {
             context.getModerationService().approveRestroom(selected.id(), context.getSessionContext().getCurrentUser());
             refreshQueues();
+            shell.refreshQueueBadge();
             shell.setStatus("Approved and verified: " + selected.displayLabel());
         } catch (Exception e) {
             AlertUtil.showError("Moderation Error", e.getMessage());
@@ -139,6 +140,7 @@ public class ModerationQueueController implements ViewController {
                     selected.id(), context.getSessionContext().getCurrentUser(), rejectReasonField.getText());
             rejectReasonField.clear();
             refreshQueues();
+            shell.refreshQueueBadge();
             shell.setStatus("Archived submission: " + selected.displayLabel());
         } catch (Exception e) {
             AlertUtil.showError("Moderation Error", e.getMessage());
@@ -172,6 +174,7 @@ public class ModerationQueueController implements ViewController {
             );
             resolutionNoteField.clear();
             refreshQueues();
+            shell.refreshQueueBadge();
             shell.setStatus("Flag #" + report.id() + " marked " + status.getLabel());
         } catch (Exception e) {
             AlertUtil.showError("Flag Moderation Error", e.getMessage());

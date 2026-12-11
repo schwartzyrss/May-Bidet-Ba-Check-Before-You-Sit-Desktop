@@ -5,14 +5,15 @@
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="ph.maybidetba.controller.SettingsController" spacing="16.0">
+      fx:controller="ph.maybidetba.controller.SettingsController" spacing="14.0">
 
-    <HBox spacing="16.0">
+    <HBox spacing="14.0">
         <!-- SQLite Backup & Restore -->
         <VBox styleClass="card" spacing="10.0" HBox.hgrow="ALWAYS">
             <Label text="SQLite Database Backup &amp; Restore" styleClass="card-title"/>
@@ -36,6 +37,22 @@
             </HBox>
         </VBox>
     </HBox>
+
+    <!-- Supabase Read-Only Cloud Sync -->
+    <VBox styleClass="card" spacing="10.0">
+        <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <Label text="Supabase Cloud Sync (Read-Only)" styleClass="card-title"/>
+            <Label text="Publishable Key Only" styleClass="pill, pill-verified"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="syncStatusLabel" text="Ready to sync verified community entries" styleClass="text-muted"/>
+        </HBox>
+        <Separator/>
+        <HBox spacing="10.0" alignment="CENTER_LEFT">
+            <TextField fx:id="supabaseUrlField" promptText="SUPABASE_URL (e.g., https://your-ref.supabase.co)" HBox.hgrow="ALWAYS"/>
+            <TextField fx:id="supabasePubKeyField" promptText="SUPABASE_PUBLISHABLE_KEY (sb_publishable_...)" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnSyncSupabase" text="Sync from Supabase" styleClass="btn-primary" onAction="#handleSyncSupabase"/>
+        </HBox>
+    </VBox>
 
     <!-- Audit Logs -->
     <VBox styleClass="card" spacing="10.0" VBox.vgrow="ALWAYS">

@@ -22,9 +22,19 @@ public class App extends Application {
         context.getUserDao().ensureDefaultUsers();
 
         List<User> users = context.getUserDao().findAll();
-        context.getUserDao().findByUsername("contributor")
-                .or(() -> users.stream().findFirst())
-                .ifPresent(context.getSessionContext()::setCurrentUser);
+        String preferredUser = context.getAppPreferences().getLastUsername();
+        User selectedUser = context.getUserDao().findByUsername(preferredUser).orElse(null);
+        if (selectedUser == null) {
+            selectedUser = context.getUserDao().findByUsername("contributor")
+                    .or(() -> users.stream().findFirst())
+                    .orElse(null);
+        }
+        if (selectedUser != null) {
+            context.getSessionContext().setCurrentUser(selectedUser);
+        }
+
+        boolean preferDark = context.getAppPreferences().isDarkTheme();
+        context.getSessionContext().setDarkTheme(preferDark);
 
         boolean seedDemo = getParameters().getRaw().contains("--seed-demo");
         if (seedDemo) {
@@ -38,8 +48,9 @@ public class App extends Application {
         MainShellController shellController = loader.getController();
 
         Scene scene = new Scene(root, 1280, 820);
+        String themeCss = preferDark ? "/css/dark.css" : "/css/light.css";
         scene.getStylesheets().addAll(
-                getClass().getResource("/css/light.css").toExternalForm(),
+                getClass().getResource(themeCss).toExternalForm(),
                 getClass().getResource("/css/base.css").toExternalForm()
         );
         shellController.init(context, scene, staleCount, seedDemo);

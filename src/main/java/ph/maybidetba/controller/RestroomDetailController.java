@@ -11,6 +11,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
@@ -22,10 +23,12 @@ import ph.maybidetba.model.FlagIssueType;
 import ph.maybidetba.model.Restroom;
 import ph.maybidetba.model.Review;
 import ph.maybidetba.model.StatusReport;
+import ph.maybidetba.model.User;
 import ph.maybidetba.util.AlertUtil;
 import ph.maybidetba.util.DateTimeUtil;
 import ph.maybidetba.util.MediaStorageUtil;
 import ph.maybidetba.util.UiIcons;
+import ph.maybidetba.util.VerdictFormatter;
 
 import java.io.File;
 import java.sql.SQLException;
@@ -36,6 +39,9 @@ import java.util.Optional;
 public class RestroomDetailController implements ViewController {
 
     @FXML private ComboBox<Restroom> restroomSelector;
+    @FXML private Button btnFavoriteThis;
+    @FXML private Button btnCopyVerdict;
+    @FXML private Button btnStillWorking;
     @FXML private Button btnEditThis;
     @FXML private Button btnFlagIssue;
     @FXML private Label detailTitle;
@@ -167,12 +173,33 @@ public class RestroomDetailController implements ViewController {
             File photoFile = MediaStorageUtil.resolvePhoto(currentRestroom.photoPath());
             photoPreview.setImage(photoFile != null ? new Image(photoFile.toURI().toString()) : null);
 
+            btnFavoriteThis.setDisable(false);
+            btnCopyVerdict.setDisable(false);
+            btnStillWorking.setDisable(false);
             btnEditThis.setDisable(false);
             btnFlagIssue.setDisable(false);
+            refreshFavoriteButton();
             loadReviewsAndFlags(restroomId);
         } catch (SQLException e) {
             shell.setStatus("Failed to load restroom detail: " + e.getMessage());
         }
+    }
+
+    private void refreshFavoriteButton() {
+        User current = context.getSessionContext().getCurrentUser();
+        boolean fav = false;
+        if (current != null && currentRestroom != null) {
+            try {
+                fav = context.getFavoriteDao().isFavorite(current.id(), currentRestroom.id());
+            } catch (SQLException ignored) {
+            }
+        }
+        btnFavoriteThis.setText(fav ? "★" : "☆");
+        btnFavoriteThis.getStyleClass().remove("btn-star-active");
+        if (fav) {
+            btnFavoriteThis.getStyleClass().add("btn-star-active");
+        }
+        btnFavoriteThis.setTooltip(new Tooltip(fav ? "Remove from Favorites" : "Save to Favorites"));
     }
 
     private Label amenityChip(String text) {
@@ -230,6 +257,9 @@ public class RestroomDetailController implements ViewController {
         detailTitle.setText("No restrooms in database yet");
         detailMeta.setText("Add a restroom or launch with --seed-demo.");
         detailAmenityPane.getChildren().clear();
+        btnFavoriteThis.setDisable(true);
+        btnCopyVerdict.setDisable(true);
+        btnStillWorking.setDisable(true);
         btnEditThis.setDisable(true);
         btnFlagIssue.setDisable(true);
         reviewsContainer.getChildren().clear();
@@ -300,10 +330,57 @@ public class RestroomDetailController implements ViewController {
                         descArea.getText()
                 );
                 loadRestroomDetails(currentRestroom.id());
+                shell.refreshQueueBadge();
                 shell.setStatus("Issue flagged. 2+ BIDET_BROKEN/NO_WATER flags in 14 days auto-escalate to NEEDS_RECHECK.");
             } catch (SQLException e) {
                 AlertUtil.showError("Flag Error", e.getMessage());
             }
+        }
+    }
+
+    @FXML
+    private void handleToggleFavorite() {
+        User current = context.getSessionContext().getCurrentUser();
+        if (current == null || currentRestroom == null) {
+            return;
+        }
+        try {
+            boolean nowFav = context.getFavoriteDao().toggle(current.id(), currentRestroom.id());
+            refreshFavoriteButton();
+            shell.setStatus(nowFav
+                    ? "Starred " + currentRestroom.venueName() + " in Favorites."
+                    : "Removed " + currentRestroom.venueName() + " from Favorites.");
+        } catch (SQLException e) {
+            shell.setStatus("Failed to update favorite: " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleCopyVerdict() {
+        if (currentRestroom == null) {
+            return;
+        }
+        shell.copyToClipboard(
+                VerdictFormatter.formatShareableVerdict(currentRestroom),
+                "Copied verdict for " + currentRestroom.venueName() + " to clipboard."
+        );
+    }
+
+    @FXML
+    private void handleStillWorking() {
+        if (currentRestroom == null) {
+            return;
+        }
+        try {
+            context.getRestroomService().confirmStillWorking(
+                    currentRestroom.id(),
+                    context.getSessionContext().getCurrentUser()
+            );
+            loadRestroomDetails(currentRestroom.id());
+            shell.refreshQueueBadge();
+            shell.setStatus("Checked in! Confirmed " + currentRestroom.venueName() + " is still working.");
+        } catch (Exception e) {
+            AlertUtil.showError("Check-In Error", e.getMessage());
         }
     }
 
