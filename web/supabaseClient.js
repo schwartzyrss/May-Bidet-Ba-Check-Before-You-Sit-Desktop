@@ -404,11 +404,34 @@ function groupBy(list, key) {
   return out;
 }
 
+async function readSupabaseError(resp, prefix) {
+  let detail = "";
+  try {
+    const data = await resp.json();
+    detail = data?.message || data?.details || data?.error || "";
+  } catch {
+    // ignore non-JSON body
+  }
+  return detail ? `${prefix}: ${detail}` : `${prefix} (HTTP ${resp.status})`;
+}
+
 export async function createRestroomEntry(payload) {
-  const locationDetail = [payload.building_wing, payload.floor_level]
+  const venueName = (payload.venue_name || "").trim();
+  const floorLevel = (payload.floor_level || "").trim();
+  const landmarkHint = (payload.landmark_hint || "").trim();
+  const feePhp = Math.round(Number(payload.fee_php || 0) * 100) / 100;
+
+  if (!venueName) throw new Error("Venue name is required.");
+  if (!floorLevel) throw new Error("Floor level is required.");
+  if (!landmarkHint) throw new Error("Landmark hint is required.");
+  if (!Number.isFinite(feePhp) || feePhp < 0 || feePhp > 9999.99) {
+    throw new Error("Entry fee must be between ₱0 and ₱9,999.99.");
+  }
+
+  const locationDetail = [payload.building_wing?.trim(), floorLevel]
     .filter(Boolean)
     .join(" ")
-    .concat(payload.landmark_hint ? ` - ${payload.landmark_hint}` : "")
+    .concat(landmarkHint ? ` - ${landmarkHint}` : "")
     .trim() || "General CR";
 
   if (!isSupabaseConnected()) {
@@ -467,7 +490,7 @@ export async function createRestroomEntry(payload) {
     headers,
     body: JSON.stringify(venueBody)
   });
-  if (!vResp.ok) throw new Error(`Failed saving venue (HTTP ${vResp.status})`);
+  if (!vResp.ok) throw new Error(await readSupabaseError(vResp, "Failed saving venue"));
   const [savedVenue] = await vResp.json();
 
   const nowIso = new Date().toISOString();
@@ -479,12 +502,12 @@ export async function createRestroomEntry(payload) {
     water_pressure: payload.bidet_status === "WEAK_PRESSURE" ? "WEAK" : "UNKNOWN",
     has_tissue: payload.has_tissue,
     has_soap: payload.has_soap,
-    is_paid: Number(payload.fee_php || 0) > 0,
-    fee_php: Number(payload.fee_php || 0),
+    is_paid: feePhp > 0,
+    fee_php: feePhp,
     last_reported_at: nowIso,
     building_wing: payload.building_wing || null,
-    floor_level: payload.floor_level,
-    landmark_hint: payload.landmark_hint,
+    floor_level: floorLevel,
+    landmark_hint: landmarkHint,
     has_working_lock: payload.has_working_lock,
     has_aircon: payload.has_aircon,
     is_pwd_accessible: payload.is_pwd_accessible,
@@ -496,7 +519,7 @@ export async function createRestroomEntry(payload) {
     headers,
     body: JSON.stringify(restroomBody)
   });
-  if (!rResp.ok) throw new Error(`Failed saving restroom (HTTP ${rResp.status})`);
+  if (!rResp.ok) throw new Error(await readSupabaseError(rResp, "Failed saving restroom"));
   const [savedRestroom] = await rResp.json();
   return savedRestroom;
 }

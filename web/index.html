@@ -254,8 +254,8 @@
 
         <div class="form-grid-2">
           <div class="field-group">
-            <label class="field-label" for="addFee">Entry Fee (PHP, 0 = Free)</label>
-            <input id="addFee" class="clay-input" type="number" min="0" step="1" value="0" />
+            <label class="field-label" for="addFee">Entry Fee (PHP, 0–9999)</label>
+            <input id="addFee" class="clay-input" type="number" min="0" max="9999" step="any" value="0" />
           </div>
           <div class="field-group" style="justify-content:flex-end;">
             <button id="btnTagGps" class="btn btn-secondary" type="button">📍 Attach My GPS</button>

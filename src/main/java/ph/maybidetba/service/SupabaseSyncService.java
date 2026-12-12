@@ -796,8 +796,9 @@ public class SupabaseSyncService {
         body.put("water_pressure", mapPressureToSupabase(r.bidetStatus(), r.avgWaterPressure()));
         body.put("has_tissue", r.hasTissue());
         body.put("has_soap", r.hasSoap());
-        body.put("is_paid", !r.isFree());
-        body.put("fee_php", r.accessFeePhp());
+        double safeFee = Math.min(9999.99, Math.max(0.0, Math.round(r.accessFeePhp() * 100.0) / 100.0));
+        body.put("is_paid", safeFee > 0.0);
+        body.put("fee_php", safeFee);
         if (r.lastVerifiedAt() != null) {
             body.put("last_reported_at", DateTimeUtil.toIso(r.lastVerifiedAt()) + "Z");
         }
