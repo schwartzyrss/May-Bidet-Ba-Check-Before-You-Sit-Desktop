@@ -25,23 +25,26 @@ if (publishableKey.startsWith("sb_secret_") || publishableKey.startsWith("servic
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.cpSync(srcDir, outDir, { recursive: true });
 
-const configContent = [
-  "// Auto-generated during Vercel deploy (publishable key only — never secret key)",
-  `window.MAYBIDETBA_CONFIG = ${JSON.stringify(
-    {
-      SUPABASE_URL: supabaseUrl,
-      SUPABASE_PUBLISHABLE_KEY: publishableKey,
-    },
-    null,
-    2
-  )};`,
-  "",
-].join("\n");
+if (publishableKey) {
+  const configContent = [
+    "// Auto-generated during Vercel deploy (publishable key only — never secret key)",
+    `window.MAYBIDETBA_CONFIG = ${JSON.stringify(
+      {
+        SUPABASE_URL: supabaseUrl,
+        SUPABASE_PUBLISHABLE_KEY: publishableKey,
+      },
+      null,
+      2
+    )};`,
+    "",
+  ].join("\n");
 
-fs.writeFileSync(path.join(outDir, "config.js"), configContent, "utf8");
+  fs.writeFileSync(path.join(outDir, "config.js"), configContent, "utf8");
+}
+
+const finalCfg = fs.readFileSync(path.join(outDir, "config.js"), "utf8");
+const hasPubKey = /SUPABASE_PUBLISHABLE_KEY["']?\s*:\s*["']sb_publishable_/.test(finalCfg);
 
 console.log(
-  `[Vercel Build] Built Mobile PWA into ./dist-web (SUPABASE_URL=${supabaseUrl}, publishable_key_configured=${Boolean(
-    publishableKey
-  )})`
+  `[Vercel Build] Built Mobile PWA into ./dist-web (SUPABASE_URL=${supabaseUrl}, publishable_key_configured=${hasPubKey})`
 );
