@@ -1,8 +1,10 @@
 /* ==========================================================================
-   May Bidet Ba? : Refined 3-Layer Claymorphism Design System (Token-Driven)
-   Uses JavaFX 3-layer background insets (depth edge + top light rim +
-   cushioned face gradient) paired with soft outer dropshadows and recessed
-   innershadow inputs. Color palette strictly locked to navy/slate/teal/mint/amber.
+   May Bidet Ba? : Modern Flat Design System (Swiss Grid & Linear Clarity)
+   STRICT RULES:
+     - ZERO shadows (-fx-effect: null everywhere)
+     - ZERO gradients (solid flat hex fills only)
+     - Depth strictly via stepped flat surfaces + 1px solid hairline borders
+     - Crisp geometry: Cards 8px, Controls/Nav 6px, Tags/Chips 4px-6px
    ========================================================================== */
 
 .root {
@@ -10,6 +12,7 @@
     -fx-font-size: 13px;
     -fx-background-color: -color-bg-app;
     -fx-text-fill: -color-text-primary;
+    -fx-effect: null;
 }
 
 .label {
@@ -43,44 +46,44 @@
     -fx-font-weight: bold;
 }
 
-/* ---------- Full-Height Deep Navy Sidebar ---------- */
+/* ---------- 1. Full-Height Flat Navy Sidebar (244px Fixed) ---------- */
 
 .sidebar {
-    -fx-background-color: linear-gradient(to bottom, -color-sidebar-bg, -color-sidebar-bg-lo);
+    -fx-background-color: -color-sidebar-bg;
     -fx-border-color: -color-sidebar-border;
     -fx-border-width: 0 1 0 0;
-    -fx-padding: 20 14 16 14;
-    -fx-spacing: 6;
+    -fx-padding: 18 12 14 12;
+    -fx-spacing: 4;
+    -fx-effect: null;
 }
 
 .sidebar-brand-box {
     -fx-padding: 2 6 14 6;
-    -fx-spacing: 11;
+    -fx-spacing: 10;
     -fx-alignment: CENTER_LEFT;
 }
 
 .brand-icon-badge {
-    -fx-background-color:
-        -color-clay-accent-depth,
-        -color-clay-accent-rim,
-        linear-gradient(to bottom right, -color-accent-hover, -color-sidebar-active-lo);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 13, 13, 11.5;
-    -fx-min-width: 38;
-    -fx-min-height: 38;
-    -fx-max-width: 38;
-    -fx-max-height: 38;
+    -fx-background-color: -color-sidebar-active-bg;
+    -fx-border-color: -color-sidebar-brand;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-max-width: 34;
+    -fx-max-height: 34;
     -fx-alignment: CENTER;
-    -fx-effect: dropshadow(gaussian, -color-clay-sidebar-shadow, 12, 0.12, 0, 4);
+    -fx-effect: null;
 }
 
 .brand-icon-svg {
-    -fx-fill: -color-sidebar-brand;
+    -fx-fill: #FFFFFF;
 }
 
 .brand-title {
-    -fx-text-fill: #F8FAFC;
-    -fx-font-size: 16.5px;
+    -fx-text-fill: -color-sidebar-brand;
+    -fx-font-size: 15.5px;
     -fx-font-weight: bold;
 }
 
@@ -91,12 +94,12 @@
 
 .sidebar-divider {
     -fx-background-color: transparent;
-    -fx-padding: 5 4 5 4;
+    -fx-padding: 6 2 6 2;
 }
 
 .sidebar-divider .line {
     -fx-border-color: -color-sidebar-border;
-    -fx-border-width: 0.8 0 0 0;
+    -fx-border-width: 1 0 0 0;
 }
 
 .nav-section-label {
@@ -108,14 +111,18 @@
 
 .nav-button {
     -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 3;
     -fx-text-fill: -color-sidebar-text;
     -fx-alignment: CENTER_LEFT;
-    -fx-padding: 10 14 10 14;
-    -fx-background-radius: 13;
+    -fx-padding: 9 12 9 11;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-font-size: 13px;
     -fx-graphic-text-gap: 10;
     -fx-cursor: hand;
     -fx-max-width: Infinity;
+    -fx-effect: null;
 }
 
 .nav-button .nav-icon {
@@ -123,71 +130,54 @@
 }
 
 .nav-button:hover {
-    -fx-background-color:
-        -color-sidebar-hover-edge,
-        -color-clay-sidebar-rim,
-        linear-gradient(to bottom right, #243247, -color-sidebar-hover);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 13, 13, 11.5;
+    -fx-background-color: -color-sidebar-hover;
     -fx-text-fill: #FFFFFF;
-    -fx-translate-y: -1;
-    -fx-effect: dropshadow(gaussian, -color-clay-sidebar-shadow, 10, 0.1, 0, 4);
+    -fx-effect: null;
 }
 
 .nav-button:hover .nav-icon {
     -fx-fill: #E2E8F0;
 }
 
-.nav-button:pressed {
-    -fx-translate-y: 1;
-}
-
 .nav-button-active {
-    -fx-background-color:
-        -color-clay-accent-depth,
-        -color-clay-accent-rim,
-        linear-gradient(to bottom right, -color-accent-hover, -color-sidebar-active-bg);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 14, 14, 12.5;
+    -fx-background-color: -color-sidebar-active-bg;
+    -fx-border-color: transparent transparent transparent -color-sidebar-active-bar;
+    -fx-border-width: 0 0 0 3;
+    -fx-background-radius: 6;
+    -fx-border-radius: 0;
     -fx-text-fill: -color-sidebar-active-text;
     -fx-font-weight: bold;
-    -fx-effect: dropshadow(gaussian, -color-clay-sidebar-shadow, 14, 0.14, 0, 5);
+    -fx-effect: null;
 }
 
 .nav-button-active:hover {
-    -fx-background-color:
-        -color-clay-accent-depth,
-        -color-clay-accent-rim,
-        linear-gradient(to bottom right, -color-accent-hi, -color-accent-hover);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 14, 14, 12.5;
-    -fx-translate-y: -1;
+    -fx-background-color: -color-sidebar-active-hover;
+    -fx-effect: null;
 }
 
 .nav-button-active .nav-icon {
-    -fx-fill: -color-sidebar-active-bar;
+    -fx-fill: #FFFFFF;
 }
 
 .sidebar-db-pill {
-    -fx-background-color:
-        -color-sidebar-hover-edge,
-        -color-clay-sidebar-rim,
-        linear-gradient(to bottom right, #233146, -color-sidebar-chip-bg);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 14, 14, 12.5;
-    -fx-padding: 9 12 9 12;
+    -fx-background-color: -color-sidebar-chip-bg;
+    -fx-border-color: -color-sidebar-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 9 11 9 11;
     -fx-spacing: 9;
     -fx-alignment: CENTER_LEFT;
-    -fx-effect: dropshadow(gaussian, -color-clay-sidebar-shadow, 10, 0.1, 0, 4);
+    -fx-effect: null;
 }
 
 .sidebar-db-dot {
-    -fx-fill: #2DD4BF;
-    -fx-effect: dropshadow(gaussian, rgba(45, 212, 191, 0.72), 8, 0.45, 0, 0);
+    -fx-fill: #10B981;
+    -fx-effect: null;
 }
 
 .sidebar-db-title {
-    -fx-text-fill: #F1F5F9;
+    -fx-text-fill: #F8FAFC;
     -fx-font-size: 11.5px;
     -fx-font-weight: bold;
 }
@@ -197,31 +187,33 @@
     -fx-font-size: 10.5px;
 }
 
-/* ---------- Top Header Bar (Clean Right-Column Elevation) ---------- */
+/* ---------- 2. Content-Scoped Flat Top Header Bar (64px) ---------- */
 
 .main-column {
     -fx-background-color: -color-bg-app;
 }
 
 .topbar {
-    -fx-background-color: linear-gradient(to bottom, -color-clay-surface-hi, -color-clay-surface-lo);
+    -fx-background-color: -color-bg-surface;
     -fx-border-color: -color-border;
     -fx-border-width: 0 0 1 0;
-    -fx-padding: 14 24 14 24;
+    -fx-min-height: 64;
+    -fx-pref-height: 64;
+    -fx-padding: 10 24 10 24;
     -fx-spacing: 12;
     -fx-alignment: CENTER_LEFT;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 12, 0.06, 0, 3);
+    -fx-effect: null;
 }
 
 .page-title {
-    -fx-font-size: 19px;
+    -fx-font-size: 20px;
     -fx-font-weight: bold;
     -fx-text-fill: -color-text-primary;
 }
 
 .page-subtitle {
-    -fx-font-size: 12px;
-    -fx-text-fill: -color-text-muted;
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -color-text-secondary;
 }
 
 .account-control-group {
@@ -235,7 +227,33 @@
     -fx-font-weight: bold;
 }
 
-/* ---------- Inline Freshness Banner & Floating Clay Toast ---------- */
+.user-initials-badge {
+    -fx-background-color: -color-accent;
+    -fx-background-radius: 4;
+    -fx-min-width: 24;
+    -fx-min-height: 24;
+    -fx-max-width: 24;
+    -fx-max-height: 24;
+    -fx-alignment: CENTER;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-effect: null;
+}
+
+.user-profile-chip {
+    -fx-background-color: -color-bg-muted-surface;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 5 10 5 6;
+    -fx-spacing: 8;
+    -fx-alignment: CENTER_LEFT;
+    -fx-effect: null;
+}
+
+/* ---------- Flat Inline Banners & Top-Right Bordered Toast ---------- */
 
 .freshness-banner {
     -fx-background-color: -color-warn-bg;
@@ -244,6 +262,7 @@
     -fx-padding: 8 24 8 24;
     -fx-spacing: 10;
     -fx-alignment: CENTER_LEFT;
+    -fx-effect: null;
 }
 
 .freshness-banner-text {
@@ -253,17 +272,16 @@
 }
 
 .toast-banner {
-    -fx-background-color:
-        #050A14,
-        rgba(255, 255, 255, 0.14),
-        linear-gradient(to bottom right, #1E293B, -color-toast-bg);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 16, 16, 14.5;
-    -fx-padding: 11 18 11 15;
+    -fx-background-color: -color-toast-bg;
+    -fx-border-color: -color-toast-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 10 16 10 14;
     -fx-spacing: 10;
     -fx-alignment: CENTER_LEFT;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.30), 20, 0.12, 0, 8);
     -fx-cursor: hand;
+    -fx-effect: null;
 }
 
 .toast-label {
@@ -273,78 +291,159 @@
 }
 
 .toast-dot {
-    -fx-fill: #2DD4BF;
-    -fx-effect: dropshadow(gaussian, rgba(45, 212, 191, 0.65), 6, 0.4, 0, 0);
+    -fx-fill: #14B8A6;
+    -fx-effect: null;
 }
 
-/* ---------- 3-Layer Sculpted Clay Cards & Surfaces (18px-20px radius) ---------- */
+/* ---------- 3. Stepped Flat Cards & 3-Zone Restroom Cards (8px radius) ---------- */
 
 .card {
-    -fx-background-color:
-        -color-clay-depth-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-clay-surface-lo);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 18, 18, 16.5;
-    -fx-padding: 18 20 18 20;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 18, 0.12, 0, 7);
+    -fx-background-color: -color-bg-surface;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 16 18 16 18;
+    -fx-effect: null;
 }
 
 .card-title {
-    -fx-font-size: 15px;
+    -fx-font-size: 14.5px;
     -fx-font-weight: bold;
     -fx-text-fill: -color-text-primary;
 }
 
 .card-title-lg {
-    -fx-font-size: 16.5px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
     -fx-text-fill: -color-text-primary;
 }
 
 .restroom-card {
-    -fx-background-color:
-        -color-clay-depth-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-clay-surface-lo);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 20, 20, 18.5;
-    -fx-padding: 17 22 17 22;
+    -fx-background-color: -color-bg-surface;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 0;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 18, 0.12, 0, 7);
+    -fx-effect: null;
 }
 
 .restroom-card:hover {
-    -fx-background-color:
-        -color-accent-soft-border,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-surface-hover);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 20, 20, 18.5;
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow-hover, 24, 0.14, 0, 10);
+    -fx-background-color: -color-bg-surface-hover;
+    -fx-border-color: -color-accent;
+    -fx-effect: null;
+}
+
+/* Left Zone: Flat Score Block with 3px Bidet Status Accent Stripe */
+.score-block {
+    -fx-background-color: -color-bg-muted-surface;
+    -fx-border-color: transparent -color-border transparent -color-neutral-border;
+    -fx-border-width: 0 1 0 3;
+    -fx-background-radius: 7 0 0 7;
+    -fx-min-width: 96;
+    -fx-pref-width: 96;
+    -fx-max-width: 96;
+    -fx-padding: 14 10 14 10;
+    -fx-alignment: CENTER;
+    -fx-spacing: 4;
+    -fx-effect: null;
+}
+
+.score-block-ok {
+    -fx-border-color: transparent -color-border transparent -color-ok-stripe;
+}
+
+.score-block-warn {
+    -fx-border-color: transparent -color-border transparent -color-warn-stripe;
+}
+
+.score-block-danger {
+    -fx-border-color: transparent -color-border transparent -color-danger-stripe;
+}
+
+.score-block-number {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-text-primary;
+}
+
+.score-block-tier {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 6 2 6;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-border-width: 1;
+    -fx-alignment: CENTER;
+    -fx-effect: null;
+}
+
+.score-tier-indigo {
+    -fx-background-color: -color-gold-bg;
+    -fx-border-color: -color-gold-border;
+    -fx-text-fill: -color-gold-text;
+}
+
+.score-tier-danger {
+    -fx-background-color: -color-danger-bg;
+    -fx-border-color: -color-danger-border;
+    -fx-text-fill: -color-danger-text;
+}
+
+.score-tier-neutral {
+    -fx-background-color: -color-neutral-bg;
+    -fx-border-color: -color-neutral-border;
+    -fx-text-fill: -color-text-muted;
+}
+
+.card-center-zone {
+    -fx-padding: 13 16 13 16;
+    -fx-spacing: 6;
+}
+
+.card-right-zone {
+    -fx-padding: 13 16 13 8;
+    -fx-spacing: 10;
+    -fx-alignment: CENTER_RIGHT;
+}
+
+.card-meta-icon {
+    -fx-fill: -color-text-muted;
+}
+
+.card-category-tag {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 1 6 1 6;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-text-secondary;
+    -fx-effect: null;
 }
 
 .review-card {
-    -fx-background-color:
-        -color-clay-depth-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-subtle);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 15, 15, 13.8;
-    -fx-padding: 13 16 13 16;
-    -fx-effect: dropshadow(gaussian, -color-shadow, 10, 0.08, 0, 4);
+    -fx-background-color: -color-bg-muted-surface;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 12 14 12 14;
+    -fx-effect: null;
 }
 
 .flag-alert-card {
-    -fx-background-color:
-        -color-danger-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom right, -color-danger-bg, -color-danger-bg-lo);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 15, 15, 13.8;
-    -fx-padding: 12 16 12 16;
-    -fx-effect: dropshadow(gaussian, -color-shadow, 10, 0.08, 0, 4);
+    -fx-background-color: -color-danger-bg;
+    -fx-border-color: -color-danger-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 10 14 10 14;
+    -fx-effect: null;
 }
 
 .flag-alert-title {
@@ -356,18 +455,16 @@
 .flag-alert-desc {
     -fx-text-fill: -color-danger-text;
     -fx-font-size: 12px;
-    -fx-opacity: 0.9;
 }
 
 .role-gate-banner {
-    -fx-background-color:
-        -color-warn-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom right, -color-warn-bg, -color-warn-bg-lo);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 16, 16, 14.5;
-    -fx-padding: 13 18 13 18;
-    -fx-effect: dropshadow(gaussian, -color-shadow, 12, 0.08, 0, 4);
+    -fx-background-color: -color-warn-bg;
+    -fx-border-color: -color-warn-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 12 16 12 16;
+    -fx-effect: null;
 }
 
 .role-gate-text {
@@ -380,136 +477,113 @@
     -fx-background-color: -color-bg-input;
     -fx-border-color: -color-border-strong;
     -fx-border-style: dashed;
-    -fx-border-radius: 14;
-    -fx-background-radius: 14;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
     -fx-alignment: CENTER;
     -fx-min-height: 150;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 7, 0.1, 0, 2);
+    -fx-effect: null;
 }
 
-/* ---------- Tactile 3-Layer Cushioned Clay Buttons (12px-14px radius) ---------- */
+/* ---------- 4. Flat Buttons (6px radius, Instant Color/Border Shifts) ---------- */
 
 .btn-primary {
-    -fx-background-color:
-        -color-clay-accent-depth,
-        -color-clay-accent-rim,
-        linear-gradient(to bottom right, -color-accent-hover, -color-accent);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 13, 13, 11.5;
+    -fx-background-color: -color-accent;
+    -fx-border-color: -color-accent;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: -color-text-inverse;
     -fx-font-weight: bold;
-    -fx-padding: 9 18 9 18;
+    -fx-padding: 8 15 8 15;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-clay-accent-shadow, 14, 0.14, 0, 5);
+    -fx-effect: null;
 }
 
 .btn-primary:hover {
-    -fx-background-color:
-        -color-clay-accent-depth,
-        -color-clay-accent-rim,
-        linear-gradient(to bottom right, -color-accent-hi, -color-accent-hover);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 13, 13, 11.5;
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-accent-shadow, 18, 0.18, 0, 7);
+    -fx-background-color: -color-accent-hover;
+    -fx-border-color: -color-accent-hover;
+    -fx-effect: null;
 }
 
 .btn-primary:pressed {
     -fx-background-color: -color-accent-pressed;
-    -fx-background-insets: 0;
-    -fx-background-radius: 13;
-    -fx-translate-y: 1;
-    -fx-effect: innershadow(gaussian, rgba(0, 0, 0, 0.28), 6, 0.12, 0, 2);
+    -fx-border-color: -color-accent-pressed;
+    -fx-effect: null;
 }
 
 .btn-secondary {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-btn-secondary-bg, -color-btn-secondary-lo);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 13, 13, 11.5;
+    -fx-background-color: -color-btn-secondary-bg;
+    -fx-border-color: -color-btn-secondary-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: -color-btn-secondary-text;
     -fx-font-weight: bold;
-    -fx-padding: 8 16 8 16;
+    -fx-padding: 7 14 7 14;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 10, 0.1, 0, 4);
+    -fx-effect: null;
 }
 
 .btn-secondary:hover {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-btn-secondary-hover);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 13, 13, 11.5;
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow-hover, 14, 0.12, 0, 6);
+    -fx-background-color: -color-btn-secondary-hover;
+    -fx-border-color: -color-btn-secondary-border-hover;
+    -fx-effect: null;
 }
 
 .btn-secondary:pressed {
-    -fx-background-color: -color-btn-secondary-lo;
-    -fx-background-insets: 0;
-    -fx-background-radius: 13;
-    -fx-translate-y: 1;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 6, 0.1, 0, 2);
+    -fx-background-color: -color-btn-secondary-pressed;
+    -fx-effect: null;
 }
 
-.btn-ghost-accent {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-subtle);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 12, 12, 10.8;
+/* Flat Outline-Accent Action (Inspect & Review -> flips to solid #0F766E on hover) */
+.btn-outline-accent, .btn-ghost-accent {
+    -fx-background-color: -color-bg-surface;
+    -fx-border-color: -color-accent;
+    -fx-border-width: 1.5;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: -color-accent-text;
     -fx-font-weight: bold;
     -fx-font-size: 12px;
-    -fx-padding: 7 14 7 14;
+    -fx-padding: 6 13 6 13;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-shadow, 8, 0.08, 0, 3);
+    -fx-effect: null;
 }
 
-.btn-ghost-accent:hover {
-    -fx-background-color:
-        -color-clay-accent-depth,
-        -color-clay-accent-rim,
-        linear-gradient(to bottom right, -color-accent-hover, -color-accent);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 12, 12, 10.8;
+.btn-outline-accent:hover, .btn-ghost-accent:hover {
+    -fx-background-color: -color-accent;
+    -fx-border-color: -color-accent;
     -fx-text-fill: -color-text-inverse;
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-accent-shadow, 14, 0.14, 0, 5);
+    -fx-effect: null;
 }
 
-.btn-ghost-accent:pressed {
-    -fx-translate-y: 1;
+.btn-outline-accent:pressed, .btn-ghost-accent:pressed {
+    -fx-background-color: -color-accent-pressed;
+    -fx-border-color: -color-accent-pressed;
+    -fx-text-fill: -color-text-inverse;
+    -fx-effect: null;
 }
 
 .btn-pill-toggle {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-header-pill);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 20, 20, 18.5;
+    -fx-background-color: -color-bg-header-pill;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: -color-text-primary;
     -fx-font-weight: bold;
     -fx-font-size: 12px;
-    -fx-padding: 7 15 7 13;
+    -fx-padding: 7 12 7 11;
     -fx-graphic-text-gap: 7;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 10, 0.1, 0, 4);
+    -fx-effect: null;
 }
 
 .btn-pill-toggle:hover {
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow-hover, 14, 0.12, 0, 6);
-}
-
-.btn-pill-toggle:pressed {
-    -fx-translate-y: 1;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 6, 0.1, 0, 2);
+    -fx-border-color: -color-border-strong;
+    -fx-background-color: -color-bg-subtle;
+    -fx-effect: null;
 }
 
 .btn-pill-toggle .btn-icon {
@@ -517,51 +591,41 @@
 }
 
 .btn-danger {
-    -fx-background-color:
-        -color-danger-edge,
-        rgba(254, 202, 202, 0.35),
-        linear-gradient(to bottom right, #EF4444, -color-danger-solid);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 13, 13, 11.5;
+    -fx-background-color: -color-danger-solid;
+    -fx-border-color: -color-danger-solid;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: #FFFFFF;
     -fx-font-weight: bold;
-    -fx-padding: 8 15 8 15;
+    -fx-padding: 7 14 7 14;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, rgba(220, 38, 38, 0.25), 12, 0.12, 0, 4);
+    -fx-effect: null;
 }
 
 .btn-danger:hover {
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, rgba(220, 38, 38, 0.34), 16, 0.16, 0, 6);
-}
-
-.btn-danger:pressed {
-    -fx-translate-y: 1;
-    -fx-effect: innershadow(gaussian, rgba(0, 0, 0, 0.28), 6, 0.12, 0, 2);
+    -fx-background-color: -color-danger-solid-hover;
+    -fx-border-color: -color-danger-solid-hover;
+    -fx-effect: null;
 }
 
 .btn-warning {
-    -fx-background-color:
-        #92400E,
-        rgba(254, 243, 199, 0.38),
-        linear-gradient(to bottom right, #F59E0B, #D97706);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 13, 13, 11.5;
+    -fx-background-color: -color-warn-solid;
+    -fx-border-color: -color-warn-solid;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: #FFFFFF;
     -fx-font-weight: bold;
-    -fx-padding: 8 15 8 15;
+    -fx-padding: 7 14 7 14;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, rgba(217, 119, 6, 0.25), 12, 0.12, 0, 4);
+    -fx-effect: null;
 }
 
 .btn-warning:hover {
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, rgba(217, 119, 6, 0.34), 16, 0.16, 0, 6);
-}
-
-.btn-warning:pressed {
-    -fx-translate-y: 1;
-    -fx-effect: innershadow(gaussian, rgba(0, 0, 0, 0.28), 6, 0.12, 0, 2);
+    -fx-background-color: -color-warn-solid-hover;
+    -fx-border-color: -color-warn-solid-hover;
+    -fx-effect: null;
 }
 
 .btn-icon-clear {
@@ -569,9 +633,10 @@
     -fx-text-fill: -color-text-muted;
     -fx-font-size: 12px;
     -fx-font-weight: bold;
-    -fx-background-radius: 14;
-    -fx-padding: 3 8 3 8;
+    -fx-background-radius: 4;
+    -fx-padding: 3 7 3 7;
     -fx-cursor: hand;
+    -fx-effect: null;
 }
 
 .btn-icon-clear:hover {
@@ -579,22 +644,21 @@
     -fx-text-fill: -color-text-primary;
 }
 
-/* ---------- Clay Toggle Filter Chips (pill) & Recessed Search Bar ---------- */
+/* ---------- 5. Flat Toggle Filter Chips & Crisp Search Input (6px radius) ---------- */
 
 .filter-chip {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-subtle);
-    -fx-background-insets: 0, 0 0 1.8 0, 1.2 1 2.2 1;
-    -fx-background-radius: 20, 20, 18.5;
+    -fx-background-color: -color-bg-input;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: -color-text-secondary;
-    -fx-padding: 7 15 7 13;
+    -fx-padding: 6 12 6 10;
     -fx-font-size: 12px;
     -fx-font-weight: bold;
     -fx-graphic-text-gap: 6;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 10, 0.08, 0, 4);
+    -fx-effect: null;
 }
 
 .filter-chip .chip-icon {
@@ -602,47 +666,48 @@
 }
 
 .filter-chip:hover {
+    -fx-border-color: -color-border-strong;
     -fx-text-fill: -color-text-primary;
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow-hover, 13, 0.1, 0, 5);
-}
-
-.filter-chip:pressed {
-    -fx-translate-y: 1;
+    -fx-effect: null;
 }
 
 .filter-chip:selected {
-    -fx-background-color:
-        -color-ok-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom right, -color-ok-bg, -color-ok-bg-lo);
-    -fx-background-insets: 0, 0 0 1.8 0, 1.2 1 2.2 1;
-    -fx-background-radius: 20, 20, 18.5;
-    -fx-text-fill: -color-ok-text;
-    -fx-effect: dropshadow(gaussian, -color-clay-accent-shadow, 12, 0.1, 0, 4);
+    -fx-background-color: -color-accent;
+    -fx-border-color: -color-accent;
+    -fx-text-fill: #FFFFFF;
+    -fx-effect: null;
+}
+
+.filter-chip:selected:hover {
+    -fx-background-color: -color-accent-hover;
+    -fx-border-color: -color-accent-hover;
 }
 
 .filter-chip:selected .chip-icon {
-    -fx-fill: -color-ok-text;
+    -fx-fill: #FFFFFF;
 }
 
 .search-box {
     -fx-background-color: -color-bg-input;
-    -fx-border-color: -color-border-strong;
+    -fx-border-color: -color-border;
     -fx-border-width: 1;
-    -fx-border-radius: 12;
-    -fx-background-radius: 12;
-    -fx-padding: 3 8 3 12;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 2 8 2 10;
     -fx-alignment: CENTER_LEFT;
     -fx-spacing: 7;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 6, 0.1, 0, 2);
+    -fx-effect: null;
+}
+
+.search-box:hover {
+    -fx-border-color: -color-border-strong;
 }
 
 .search-box-focused {
     -fx-background-color: -color-bg-input-focus;
     -fx-border-color: -color-accent;
     -fx-border-width: 1.5;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 5, 0.08, 0, 1.5);
+    -fx-effect: null;
 }
 
 .search-box .search-icon {
@@ -664,165 +729,155 @@
     -fx-effect: null;
 }
 
-/* ---------- Glossy Clay-Pill Status Badges & Low-Profile Amenity Chips ---------- */
+/* ---------- 6. Crisp Flat Semantic Tags & Amenity Micro-Tags (4px-5px) ---------- */
 
 .pill {
-    -fx-padding: 4 12 4 12;
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 1.8 1;
-    -fx-background-radius: 20, 20, 18.5;
+    -fx-padding: 3 8 3 8;
+    -fx-background-radius: 5;
+    -fx-border-radius: 5;
+    -fx-border-width: 1;
     -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-graphic-text-gap: 5;
-    -fx-effect: dropshadow(gaussian, -color-shadow, 7, 0.08, 0, 2.5);
+    -fx-effect: null;
 }
 
 .pill-green, .pill-bidet-ok {
-    -fx-background-color:
-        -color-ok-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-ok-bg, -color-ok-bg-lo);
+    -fx-background-color: -color-ok-bg;
+    -fx-border-color: -color-ok-border;
     -fx-text-fill: -color-ok-text;
 }
 
 .pill-verified {
-    -fx-background-color:
-        -color-verified-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-verified-bg, -color-verified-bg-lo);
+    -fx-background-color: -color-verified-bg;
+    -fx-border-color: -color-verified-border;
     -fx-text-fill: -color-verified-text;
 }
 
 .pill-gold {
-    -fx-background-color:
-        -color-gold-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-gold-bg, -color-gold-bg-lo);
+    -fx-background-color: -color-gold-bg;
+    -fx-border-color: -color-gold-border;
     -fx-text-fill: -color-gold-text;
 }
 
 .pill-info {
-    -fx-background-color:
-        -color-info-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-info-bg, -color-info-bg-lo);
+    -fx-background-color: -color-info-bg;
+    -fx-border-color: -color-info-border;
     -fx-text-fill: -color-info-text;
 }
 
 .pill-amber {
-    -fx-background-color:
-        -color-warn-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-warn-bg, -color-warn-bg-lo);
+    -fx-background-color: -color-warn-bg;
+    -fx-border-color: -color-warn-border;
     -fx-text-fill: -color-warn-text;
 }
 
 .pill-red {
-    -fx-background-color:
-        -color-danger-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-danger-bg, -color-danger-bg-lo);
+    -fx-background-color: -color-danger-bg;
+    -fx-border-color: -color-danger-border;
     -fx-text-fill: -color-danger-text;
 }
 
 .pill-slate {
-    -fx-background-color:
-        -color-neutral-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-neutral-bg, -color-neutral-bg-lo);
+    -fx-background-color: -color-neutral-bg;
+    -fx-border-color: -color-neutral-border;
     -fx-text-fill: -color-neutral-text;
 }
 
 .amenity-chip {
-    -fx-background-color:
-        -color-neutral-edge,
-        -color-clay-pill-rim,
-        -color-neutral-bg;
-    -fx-background-insets: 0, 0 0 1 0, 1;
-    -fx-background-radius: 20, 20, 18.5;
-    -fx-padding: 3 10 3 10;
+    -fx-background-color: -color-neutral-bg;
+    -fx-border-color: -color-neutral-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 2 7 2 7;
     -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-text-fill: -color-neutral-text;
+    -fx-effect: null;
 }
 
 .amenity-chip-free {
-    -fx-background-color:
-        -color-ok-edge,
-        -color-clay-pill-rim,
-        -color-ok-bg;
+    -fx-background-color: -color-ok-bg;
+    -fx-border-color: -color-ok-border;
     -fx-text-fill: -color-ok-text;
 }
 
 .amenity-chip-paid {
-    -fx-background-color:
-        -color-warn-edge,
-        -color-clay-pill-rim,
-        -color-warn-bg;
+    -fx-background-color: -color-warn-bg;
+    -fx-border-color: -color-warn-border;
     -fx-text-fill: -color-warn-text;
 }
 
 .amenity-chip-muted {
     -fx-background-color: transparent;
-    -fx-background-insets: 0;
-    -fx-border-color: -color-border-strong;
-    -fx-border-radius: 16;
+    -fx-border-color: -color-border;
     -fx-text-fill: -color-text-muted;
     -fx-font-weight: normal;
 }
 
 .result-count-pill {
     -fx-background-color: -color-bg-input;
-    -fx-border-color: -color-border-strong;
+    -fx-border-color: -color-border;
     -fx-border-width: 1;
-    -fx-background-radius: 16;
-    -fx-border-radius: 16;
-    -fx-padding: 5 13 5 13;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 6 11 6 11;
     -fx-text-fill: -color-text-secondary;
     -fx-font-size: 11.5px;
     -fx-font-weight: bold;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 5, 0.08, 0, 1.5);
+    -fx-effect: null;
 }
 
-/* ---------- Recessed Clay Form Controls (12px radius) ---------- */
+/* ---------- 7. Flat Form Inputs, Dropdowns, Checkboxes & Sliders (6px) ---------- */
 
 .text-field, .password-field, .text-area {
     -fx-background-color: -color-bg-input;
     -fx-text-fill: -color-text-primary;
     -fx-prompt-text-fill: -color-text-muted;
-    -fx-border-color: -color-border-strong;
+    -fx-border-color: -color-border;
     -fx-border-width: 1;
-    -fx-border-radius: 12;
-    -fx-background-radius: 12;
-    -fx-padding: 8 11 8 11;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 6, 0.1, 0, 2);
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 7 10 7 10;
+    -fx-effect: null;
+}
+
+.text-field:hover, .password-field:hover, .text-area:hover {
+    -fx-border-color: -color-border-strong;
 }
 
 .text-field:focused, .password-field:focused, .text-area:focused {
     -fx-border-color: -color-accent;
     -fx-border-width: 1.5;
     -fx-background-color: -color-bg-input-focus;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 4, 0.06, 0, 1);
+    -fx-effect: null;
 }
 
 .text-area .content {
     -fx-background-color: -color-bg-input;
-    -fx-background-radius: 11;
+    -fx-background-radius: 5;
 }
 
 .combo-box {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-header-pill);
-    -fx-background-insets: 0, 0 0 1.8 0, 1.2 1 2.2 1;
-    -fx-background-radius: 12, 12, 10.8;
-    -fx-padding: 3 8 3 8;
+    -fx-background-color: -color-bg-input;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 2 6 2 6;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 8, 0.08, 0, 3);
+    -fx-effect: null;
 }
 
 .combo-box:hover {
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow-hover, 12, 0.1, 0, 4);
+    -fx-border-color: -color-border-strong;
+    -fx-effect: null;
+}
+
+.combo-box:focused {
+    -fx-border-color: -color-accent;
+    -fx-background-color: -color-bg-input-focus;
 }
 
 .combo-box .list-cell {
@@ -833,17 +888,18 @@
 .combo-box-popup .list-view {
     -fx-background-color: -color-bg-surface;
     -fx-border-color: -color-border-strong;
-    -fx-border-radius: 14;
-    -fx-background-radius: 14;
-    -fx-padding: 5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow-hover, 20, 0.12, 0, 8);
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 4;
+    -fx-effect: null;
 }
 
 .combo-box-popup .list-view .list-cell {
     -fx-background-color: -color-bg-surface;
     -fx-text-fill: -color-text-primary;
-    -fx-background-radius: 10;
-    -fx-padding: 7 11 7 11;
+    -fx-background-radius: 4;
+    -fx-padding: 6 10 6 10;
 }
 
 .combo-box-popup .list-view .list-cell:hover,
@@ -859,20 +915,21 @@
 .check-box .box, .radio-button .radio {
     -fx-background-color: -color-bg-input;
     -fx-border-color: -color-border-strong;
-    -fx-border-radius: 6;
-    -fx-background-radius: 6;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 4, 0.08, 0, 1.5);
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-effect: null;
 }
 
 .radio-button .radio {
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
 }
 
 .check-box:selected .box {
     -fx-background-color: -color-accent;
     -fx-border-color: -color-accent;
-    -fx-effect: dropshadow(gaussian, -color-clay-accent-shadow, 7, 0.12, 0, 2);
+    -fx-effect: null;
 }
 
 .check-box:selected .mark {
@@ -884,23 +941,25 @@
 }
 
 .slider .track {
-    -fx-background-color: -color-border-strong;
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
     -fx-background-radius: 4;
+    -fx-border-radius: 4;
     -fx-pref-height: 6;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 4, 0.1, 0, 1.5);
+    -fx-effect: null;
 }
 
 .slider .thumb {
-    -fx-background-color:
-        -color-clay-accent-depth,
-        -color-clay-accent-rim,
-        linear-gradient(to bottom, -color-accent-hi, -color-accent);
-    -fx-background-insets: 0, 0 0 1 0, 1;
-    -fx-background-radius: 10, 10, 9;
-    -fx-pref-width: 18;
-    -fx-pref-height: 18;
+    -fx-background-color: -color-accent;
+    -fx-border-color: -color-bg-surface;
+    -fx-border-width: 2;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-pref-width: 16;
+    -fx-pref-height: 16;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-clay-accent-shadow, 8, 0.14, 0, 3);
+    -fx-effect: null;
 }
 
 .slider .axis {
@@ -909,40 +968,40 @@
 
 .separator .line {
     -fx-border-color: -color-divider;
-    -fx-border-width: 0.8 0 0 0;
+    -fx-border-width: 1 0 0 0;
 }
 
-/* ---------- Soft Clay Tables & Tabs ---------- */
+/* ---------- 8. Flat Swiss-Grid Tables & Underline Tabs ---------- */
 
 .table-view {
-    -fx-background-color:
-        -color-clay-depth-edge,
-        -color-clay-light-rim,
-        -color-bg-surface;
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 18, 18, 16.5;
-    -fx-padding: 5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 16, 0.1, 0, 6);
+    -fx-background-color: -color-bg-surface;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 0;
+    -fx-effect: null;
 }
 
 .table-view .column-header-background {
     -fx-background-color: -color-table-header;
-    -fx-background-radius: 13 13 0 0;
+    -fx-background-radius: 7 7 0 0;
     -fx-border-color: -color-border;
     -fx-border-width: 0 0 1 0;
 }
 
 .table-view .column-header, .table-view .filler {
     -fx-background-color: transparent;
-    -fx-size: 38;
+    -fx-border-color: transparent;
+    -fx-size: 36;
 }
 
 .table-view .column-header .label {
-    -fx-text-fill: -color-text-secondary;
-    -fx-font-size: 11.5px;
+    -fx-text-fill: -color-text-muted;
+    -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-alignment: CENTER_LEFT;
-    -fx-padding: 0 8 0 8;
+    -fx-padding: 0 10 0 10;
 }
 
 .table-row-cell {
@@ -950,7 +1009,7 @@
     -fx-text-fill: -color-text-primary;
     -fx-cell-size: 40;
     -fx-border-color: transparent transparent -color-border transparent;
-    -fx-border-width: 0 0 0.5 0;
+    -fx-border-width: 0 0 1 0;
 }
 
 .table-row-cell:odd {
@@ -973,7 +1032,8 @@
 .table-cell {
     -fx-text-fill: -color-text-primary;
     -fx-alignment: CENTER_LEFT;
-    -fx-padding: 0 8 0 8;
+    -fx-padding: 0 10 0 10;
+    -fx-border-color: transparent;
 }
 
 .tab-pane .tab-header-area .tab-header-background {
@@ -986,7 +1046,7 @@
     -fx-background-color: transparent;
     -fx-padding: 8 16 8 16;
     -fx-border-color: transparent;
-    -fx-border-width: 0 0 2.5 0;
+    -fx-border-width: 0 0 2 0;
     -fx-cursor: hand;
 }
 
@@ -997,18 +1057,19 @@
 
 .tab-pane .tab:selected {
     -fx-border-color: transparent transparent -color-accent transparent;
-    -fx-border-width: 0 0 2.5 0;
+    -fx-border-width: 0 0 2 0;
 }
 
 .tab-pane .tab:selected .tab-label {
     -fx-text-fill: -color-accent-text;
 }
 
-/* ---------- ScrollPane & Scrollbars ---------- */
+/* ---------- ScrollPane & Flat Minimal Scrollbars ---------- */
 
 .scroll-pane {
     -fx-background-color: transparent;
     -fx-background: transparent;
+    -fx-border-color: transparent;
 }
 
 .scroll-pane > .viewport {
@@ -1021,7 +1082,7 @@
 
 .scroll-bar .thumb {
     -fx-background-color: -color-border-strong;
-    -fx-background-radius: 8;
+    -fx-background-radius: 4;
 }
 
 .scroll-bar .thumb:hover {
@@ -1038,135 +1099,107 @@
     -fx-padding: 0;
 }
 
-/* ---------- Branded Social Export Card ---------- */
+/* ---------- Branded Flat Social Export Card ---------- */
 
 .social-card {
-    -fx-background-color:
-        #081020,
-        rgba(45, 212, 191, 0.25),
-        linear-gradient(to bottom right, #0F172A, #0F766E);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 20, 20, 18.5;
-    -fx-padding: 26;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.34), 22, 0.12, 0, 10);
+    -fx-background-color: #0F172A;
+    -fx-border-color: #14B8A6;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 24;
+    -fx-effect: null;
 }
 
-/* ---------- Queue Badge, Favorites, Copy, Check-In & Clay KPI Strip ---------- */
+/* ---------- Queue Counter Tag, Favorites, Copy, Check-In & Flat KPI Strip ---------- */
 
 .nav-badge-count {
-    -fx-background-color:
-        #92400E,
-        rgba(254, 243, 199, 0.42),
-        linear-gradient(to bottom, #F59E0B, #D97706);
-    -fx-background-insets: 0, 0 0 1 0, 1;
-    -fx-background-radius: 20, 20, 18.5;
+    -fx-background-color: -color-warn-solid;
+    -fx-background-radius: 4;
     -fx-text-fill: #FFFFFF;
-    -fx-padding: 2 8 2 8;
+    -fx-padding: 2 7 2 7;
     -fx-font-size: 10.5px;
     -fx-font-weight: bold;
-    -fx-effect: dropshadow(gaussian, rgba(217, 119, 6, 0.35), 6, 0.12, 0, 2);
+    -fx-effect: null;
 }
 
 .btn-star {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-header-pill);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 12, 12, 10.8;
+    -fx-background-color: -color-btn-secondary-bg;
+    -fx-border-color: -color-btn-secondary-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: -color-text-muted;
     -fx-font-size: 13px;
-    -fx-padding: 6 10 6 10;
+    -fx-padding: 5 9 5 9;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-shadow, 7, 0.08, 0, 2.5);
+    -fx-effect: null;
 }
 
 .btn-star:hover {
-    -fx-text-fill: #B45309;
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 10, 0.1, 0, 4);
-}
-
-.btn-star:pressed {
-    -fx-translate-y: 1;
+    -fx-border-color: -color-warn-border;
+    -fx-text-fill: -color-warn-text;
+    -fx-background-color: -color-warn-bg;
+    -fx-effect: null;
 }
 
 .btn-star-active {
-    -fx-background-color:
-        -color-gold-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-gold-bg, -color-gold-bg-lo);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 12, 12, 10.8;
-    -fx-text-fill: -color-gold-text;
+    -fx-background-color: -color-warn-bg;
+    -fx-border-color: -color-warn-border;
+    -fx-text-fill: -color-warn-text;
     -fx-font-weight: bold;
 }
 
 .btn-copy-subtle {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-header-pill);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 12, 12, 10.8;
+    -fx-background-color: -color-btn-secondary-bg;
+    -fx-border-color: -color-btn-secondary-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: -color-text-secondary;
     -fx-font-size: 11.5px;
     -fx-font-weight: bold;
-    -fx-padding: 7 12 7 12;
+    -fx-padding: 6 11 6 11;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-shadow, 7, 0.08, 0, 2.5);
+    -fx-effect: null;
 }
 
 .btn-copy-subtle:hover {
+    -fx-background-color: -color-btn-secondary-hover;
+    -fx-border-color: -color-btn-secondary-border-hover;
     -fx-text-fill: -color-text-primary;
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 10, 0.1, 0, 4);
-}
-
-.btn-copy-subtle:pressed {
-    -fx-translate-y: 1;
+    -fx-effect: null;
 }
 
 .btn-checkin {
-    -fx-background-color:
-        -color-ok-edge,
-        -color-clay-pill-rim,
-        linear-gradient(to bottom, -color-ok-bg, -color-ok-bg-lo);
-    -fx-background-insets: 0, 0 0 1.8 0, 1.2 1 2.2 1;
-    -fx-background-radius: 12, 12, 10.8;
+    -fx-background-color: -color-ok-bg;
+    -fx-border-color: -color-ok-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-text-fill: -color-ok-text;
     -fx-font-weight: bold;
-    -fx-padding: 8 14 8 14;
+    -fx-padding: 7 13 7 13;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 9, 0.1, 0, 3);
+    -fx-effect: null;
 }
 
 .btn-checkin:hover {
-    -fx-background-color:
-        -color-clay-accent-depth,
-        -color-clay-accent-rim,
-        linear-gradient(to bottom right, -color-accent-hover, -color-accent);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 12, 12, 10.8;
+    -fx-background-color: -color-accent;
+    -fx-border-color: -color-accent;
     -fx-text-fill: -color-text-inverse;
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-accent-shadow, 14, 0.14, 0, 5);
-}
-
-.btn-checkin:pressed {
-    -fx-translate-y: 1;
+    -fx-effect: null;
 }
 
 .kpi-card {
-    -fx-background-color:
-        -color-clay-depth-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-clay-surface-lo);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 18, 18, 16.5;
-    -fx-padding: 13 18 13 18;
-    -fx-spacing: 2;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 16, 0.1, 0, 6);
+    -fx-background-color: -color-bg-surface;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 13 16 13 16;
+    -fx-spacing: 3;
+    -fx-effect: null;
 }
 
 .kpi-card-clickable {
@@ -1174,17 +1207,14 @@
 }
 
 .kpi-card-clickable:hover {
-    -fx-background-color:
-        -color-accent-soft-border,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-surface-hover);
-    -fx-translate-y: -1.5;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow-hover, 20, 0.12, 0, 8);
+    -fx-background-color: -color-bg-surface-hover;
+    -fx-border-color: -color-accent;
+    -fx-effect: null;
 }
 
 .kpi-label {
     -fx-text-fill: -color-text-muted;
-    -fx-font-size: 11px;
+    -fx-font-size: 10.5px;
     -fx-font-weight: bold;
 }
 
@@ -1211,23 +1241,26 @@
     -fx-font-size: 11px;
 }
 
-/* ---------- Login / Register Screen & Topbar Profile Clay Pill ---------- */
+/* ---------- 9. Flat Login / Register Screen ---------- */
 
 .auth-hero {
-    -fx-background-color: linear-gradient(to bottom right, #090F1C, #0F172A, #0F766E);
-    -fx-padding: 44 40 40 40;
+    -fx-background-color: #0F172A;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 44 38 38 38;
     -fx-spacing: 18;
+    -fx-effect: null;
 }
 
 .auth-hero-title {
     -fx-text-fill: #FFFFFF;
-    -fx-font-size: 30px;
+    -fx-font-size: 28px;
     -fx-font-weight: bold;
 }
 
 .auth-hero-subtitle {
-    -fx-text-fill: #CCFBF1;
-    -fx-font-size: 14px;
+    -fx-text-fill: #14B8A6;
+    -fx-font-size: 13.5px;
     -fx-font-weight: bold;
 }
 
@@ -1237,15 +1270,14 @@
 }
 
 .auth-demo-box {
-    -fx-background-color:
-        #07101F,
-        rgba(45, 212, 191, 0.22),
-        rgba(15, 23, 42, 0.72);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 16, 16, 14.8;
+    -fx-background-color: #1E293B;
+    -fx-border-color: #334155;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
     -fx-padding: 14 16 14 16;
-    -fx-spacing: 5;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 14, 0.1, 0, 5);
+    -fx-spacing: 4;
+    -fx-effect: null;
 }
 
 .auth-demo-title {
@@ -1266,81 +1298,68 @@
 }
 
 .auth-card {
-    -fx-background-color:
-        -color-clay-depth-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-clay-surface-lo);
-    -fx-background-insets: 0, 0 0 2.5 0, 1.5 1 3 1;
-    -fx-background-radius: 22, 22, 20;
-    -fx-padding: 30 32 30 32;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 26, 0.14, 0, 11);
+    -fx-background-color: -color-bg-surface;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 28 30 28 30;
+    -fx-effect: null;
 }
 
 .auth-segment-bar {
     -fx-background-color: -color-bg-input;
-    -fx-border-color: -color-border-strong;
+    -fx-border-color: -color-border;
     -fx-border-width: 1;
-    -fx-background-radius: 14;
-    -fx-border-radius: 14;
-    -fx-padding: 5;
-    -fx-spacing: 5;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 6, 0.1, 0, 2);
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 4;
+    -fx-spacing: 4;
+    -fx-effect: null;
 }
 
 .auth-segment-btn {
     -fx-background-color: transparent;
     -fx-text-fill: -color-text-muted;
     -fx-font-weight: bold;
-    -fx-background-radius: 10;
-    -fx-padding: 8 14 8 14;
+    -fx-background-radius: 5;
+    -fx-padding: 7 14 7 14;
     -fx-cursor: hand;
+    -fx-effect: null;
 }
 
 .auth-segment-btn:selected {
-    -fx-background-color:
-        -color-clay-depth-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-clay-surface-lo);
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 11, 11, 9.8;
+    -fx-background-color: -color-bg-surface;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 5;
+    -fx-border-radius: 5;
     -fx-text-fill: -color-text-primary;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 8, 0.08, 0, 3);
+    -fx-effect: null;
 }
 
 .auth-error-banner {
-    -fx-background-color:
-        -color-danger-edge,
-        -color-clay-pill-rim,
-        -color-danger-bg;
-    -fx-background-insets: 0, 0 0 1.5 0, 1.2 1 2 1;
-    -fx-background-radius: 12, 12, 10.8;
-    -fx-padding: 9 13 9 13;
+    -fx-background-color: -color-danger-bg;
+    -fx-border-color: -color-danger-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 9 12 9 12;
     -fx-text-fill: -color-danger-text;
     -fx-font-size: 12px;
     -fx-font-weight: bold;
-}
-
-.user-profile-chip {
-    -fx-background-color:
-        -color-btn-secondary-edge,
-        -color-clay-light-rim,
-        linear-gradient(to bottom right, -color-clay-surface-hi, -color-bg-header-pill);
-    -fx-background-insets: 0, 0 0 2 0, 1.5 1 2.5 1;
-    -fx-background-radius: 20, 20, 18.5;
-    -fx-padding: 5 13 5 14;
-    -fx-spacing: 8;
-    -fx-alignment: CENTER_LEFT;
-    -fx-effect: dropshadow(gaussian, -color-clay-shadow, 10, 0.1, 0, 4);
+    -fx-effect: null;
 }
 
 .guest-callout-card {
     -fx-background-color: -color-bg-input;
     -fx-border-color: -color-border-strong;
     -fx-border-style: dashed;
-    -fx-border-radius: 16;
-    -fx-background-radius: 16;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
     -fx-padding: 18;
     -fx-spacing: 10;
     -fx-alignment: CENTER;
-    -fx-effect: innershadow(gaussian, -color-clay-inner-shadow, 6, 0.1, 0, 2);
+    -fx-effect: null;
 }

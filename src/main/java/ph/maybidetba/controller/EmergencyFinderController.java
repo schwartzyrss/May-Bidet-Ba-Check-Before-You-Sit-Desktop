@@ -258,78 +258,102 @@ public class EmergencyFinderController implements ViewController {
     }
 
     private HBox createCard(Restroom r) {
-        HBox card = new HBox(18);
+        HBox card = new HBox(0);
         card.setAlignment(Pos.CENTER_LEFT);
         card.getStyleClass().add("restroom-card");
         card.setOnMouseClicked(e -> shell.openRestroomDetail(r.id()));
 
-        // Left Zone: Separated Venue Name, Wing/Floor/Landmark Subtitle, Quick-Glance Amenity Chips
-        VBox leftCol = new VBox(5);
-        HBox.setHgrow(leftCol, Priority.ALWAYS);
+        // ZONE 1 (Left): Flat Score Block (96px wide, 3px bidet-status left stripe + 1px right divider)
+        VBox scoreBlock = new VBox(4);
+        scoreBlock.setAlignment(Pos.CENTER);
+        scoreBlock.getStyleClass().addAll("score-block", scoreStripeClassForBidet(r));
 
+        Label scoreNumber = new Label(r.reviewCount() > 0 ? String.format("%.2f", r.weightedScore()) : "—");
+        scoreNumber.getStyleClass().add("score-block-number");
+
+        String tierText = r.reviewCount() > 0 && r.badge() != null ? r.badge() : "Unrated";
+        Label tierLabel = new Label(tierText);
+        tierLabel.setWrapText(true);
+        tierLabel.getStyleClass().addAll("score-block-tier", scoreTierClass(r));
+
+        scoreBlock.getChildren().addAll(scoreNumber, tierLabel);
+
+        // ZONE 2 (Center): Structured 3-Line Content Stack
+        VBox centerCol = new VBox(6);
+        centerCol.getStyleClass().add("card-center-zone");
+        HBox.setHgrow(centerCol, Priority.ALWAYS);
+
+        // Line 1: Bold Venue Name + muted Wing / Floor / Landmark
         String venueTitle = (r.venueName() != null && !r.venueName().isBlank())
                 ? r.venueName()
                 : "Venue #" + r.venueId();
-        Label venueLabel = new Label(venueTitle);
-        venueLabel.getStyleClass().add("card-title-lg");
-        venueLabel.setWrapText(true);
-
         String wingPart = (r.buildingWing() != null && !r.buildingWing().isBlank())
                 ? r.buildingWing().trim() + " · "
                 : "";
-        String floorLandmark = wingPart + r.floorLevel() + " (" + r.landmarkHint() + ")";
-        String subtitle = String.format("%s  ·  %s, %s  ·  %s  ·  %s",
-                floorLandmark,
-                r.venueCity(),
-                r.venueProvince(),
-                formatCategory(r.venueCategory()),
-                r.genderAccess().getLabel());
-        Label locationLabel = new Label(subtitle);
-        locationLabel.getStyleClass().add("text-secondary");
-        locationLabel.setWrapText(true);
+        String floorLandmark = wingPart + r.floorLevel() + " · " + r.landmarkHint();
 
-        FlowPane amenityBar = new FlowPane(6, 6);
+        FlowPane line1 = new FlowPane(8, 2);
+        line1.setAlignment(Pos.CENTER_LEFT);
+        Label venueLabel = new Label(venueTitle);
+        venueLabel.getStyleClass().add("card-title-lg");
+        Label wingFloorLabel = new Label(floorLandmark);
+        wingFloorLabel.getStyleClass().add("text-secondary");
+        wingFloorLabel.setWrapText(true);
+        line1.getChildren().addAll(venueLabel, wingFloorLabel);
+
+        // Line 2: Flat Map Pin + City, Province · Uppercase Category Tag · Fee · Gender Access
+        HBox line2 = new HBox(7);
+        line2.setAlignment(Pos.CENTER_LEFT);
+        Label cityProvLabel = new Label(r.venueCity() + ", " + r.venueProvince());
+        cityProvLabel.getStyleClass().add("text-muted");
+        cityProvLabel.setGraphic(UiIcons.icon(UiIcons.MAP_PIN, 12, "card-meta-icon"));
+        cityProvLabel.setGraphicTextGap(4);
+
+        Label categoryTag = new Label(formatCategoryUpper(r.venueCategory()));
+        categoryTag.getStyleClass().add("card-category-tag");
+
+        String feeGender = (r.isFree() ? "Free" : String.format("PHP %.0f", r.accessFeePhp()))
+                + "  ·  " + r.genderAccess().getLabel();
+        Label feeGenderLabel = new Label(feeGender);
+        feeGenderLabel.getStyleClass().add("text-muted");
+
+        line2.getChildren().addAll(cityProvLabel, categoryTag, feeGenderLabel);
+
+        // Line 3: Scannable Flat Micro-Tags (Bidet Status + Amenities + Review Count)
+        FlowPane amenityBar = new FlowPane(6, 5);
         amenityBar.setAlignment(Pos.CENTER_LEFT);
 
-        Label feeChip = new Label(r.isFree() ? "Free" : String.format("PHP %.0f", r.accessFeePhp()));
-        feeChip.getStyleClass().addAll("amenity-chip", r.isFree() ? "amenity-chip-free" : "amenity-chip-paid");
-        amenityBar.getChildren().add(feeChip);
+        Label bidetTag = new Label(r.bidetStatus().getLabel());
+        bidetTag.getStyleClass().addAll("pill", UiIcons.pillClassForBidet(r.bidetStatus()));
+        amenityBar.getChildren().add(bidetTag);
 
+        if (!r.isFree()) {
+            Label paidTag = new Label(String.format("PHP %.0f", r.accessFeePhp()));
+            paidTag.getStyleClass().addAll("amenity-chip", "amenity-chip-paid");
+            amenityBar.getChildren().add(paidTag);
+        }
         if (r.pwdAccessible()) amenityBar.getChildren().add(amenityChip("PWD"));
         if (r.hasTissue()) amenityBar.getChildren().add(amenityChip("Tissue"));
         if (r.hasSoap()) amenityBar.getChildren().add(amenityChip("Soap"));
         if (r.hasWorkingLock()) amenityBar.getChildren().add(amenityChip("Lock"));
-        if (r.hasAircon()) amenityBar.getChildren().add(amenityChip("Aircon"));
+        if (r.hasAircon()) amenityBar.getChildren().add(amenityChip("AC"));
 
         Label reviewChip = new Label(r.reviewCount() + (r.reviewCount() == 1 ? " review" : " reviews"));
         reviewChip.getStyleClass().addAll("amenity-chip", "amenity-chip-muted");
         amenityBar.getChildren().add(reviewChip);
 
-        leftCol.getChildren().addAll(venueLabel, locationLabel, amenityBar);
+        centerCol.getChildren().addAll(line1, line2, amenityBar);
 
-        // Right Zone: Aligned Semantic Badges + Compact Utility Actions (Star, Copy, Inspect)
-        VBox rightCol = new VBox(8);
+        // ZONE 3 (Right): Aligned Semantic Status Tag + Calm Flat Outline Action Row
+        VBox rightCol = new VBox(10);
+        rightCol.getStyleClass().add("card-right-zone");
         rightCol.setAlignment(Pos.CENTER_RIGHT);
         rightCol.setMinWidth(Region.USE_PREF_SIZE);
-
-        HBox badgeCluster = new HBox(7);
-        badgeCluster.setAlignment(Pos.CENTER_RIGHT);
-
-        Label bidetPill = new Label(r.bidetStatus().getLabel());
-        bidetPill.getStyleClass().addAll("pill", UiIcons.pillClassForBidet(r.bidetStatus()));
-
-        String scoreText = r.reviewCount() > 0
-                ? String.format("★ %.2f · %s", r.weightedScore(), r.badge())
-                : "Unrated";
-        Label scorePill = new Label(scoreText);
-        scorePill.getStyleClass().addAll("pill", UiIcons.pillClassForScore(r.weightedScore(), r.badge()));
 
         Label statusPill = new Label(r.verificationStatus().getLabel());
         statusPill.getStyleClass().addAll("pill", UiIcons.pillClassForVerification(r.verificationStatus()));
 
-        badgeCluster.getChildren().addAll(bidetPill, scorePill, statusPill);
-
-        HBox actionRow = new HBox(7);
+        HBox actionRow = new HBox(6);
         actionRow.setAlignment(Pos.CENTER_RIGHT);
 
         if (context.getSessionContext().canContribute()) {
@@ -358,18 +382,44 @@ public class EmergencyFinderController implements ViewController {
             );
         });
 
-        Button inspectBtn = new Button("Inspect & Review");
-        inspectBtn.getStyleClass().add("btn-primary");
+        Button inspectBtn = new Button("Inspect & Review →");
+        inspectBtn.getStyleClass().add("btn-outline-accent");
         inspectBtn.setOnAction(e -> {
             e.consume();
             shell.openRestroomDetail(r.id());
         });
 
         actionRow.getChildren().addAll(copyBtn, inspectBtn);
-        rightCol.getChildren().addAll(badgeCluster, actionRow);
+        rightCol.getChildren().addAll(statusPill, actionRow);
 
-        card.getChildren().addAll(leftCol, rightCol);
+        card.getChildren().addAll(scoreBlock, centerCol, rightCol);
         return card;
+    }
+
+    private String scoreStripeClassForBidet(Restroom r) {
+        if (r.bidetStatus() == null) return "score-block-danger";
+        return switch (r.bidetStatus()) {
+            case WORKING -> "score-block-ok";
+            case WEAK_PRESSURE, PAY_LOUNGE_ONLY -> "score-block-warn";
+            case BROKEN, NONE -> "score-block-danger";
+        };
+    }
+
+    private String scoreTierClass(Restroom r) {
+        if (r.reviewCount() <= 0 || r.badge() == null || "Unrated".equalsIgnoreCase(r.badge())) {
+            return "score-tier-neutral";
+        }
+        if ("Emergency Only".equalsIgnoreCase(r.badge()) || r.weightedScore() < 2.5) {
+            return "score-tier-danger";
+        }
+        return "score-tier-indigo";
+    }
+
+    private String formatCategoryUpper(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "VENUE";
+        }
+        return raw.replace('_', ' ').toUpperCase();
     }
 
     private void handleToggleFavorite(Restroom r) {
@@ -397,13 +447,5 @@ public class EmergencyFinderController implements ViewController {
         Label lbl = new Label("✓ " + text);
         lbl.getStyleClass().add("amenity-chip");
         return lbl;
-    }
-
-    private String formatCategory(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return "Venue";
-        }
-        String lower = raw.replace('_', ' ').toLowerCase();
-        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
     }
 }

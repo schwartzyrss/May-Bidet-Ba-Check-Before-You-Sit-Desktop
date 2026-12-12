@@ -64,6 +64,7 @@ public class MainShellController {
     @FXML private Label headerTitleLabel;
     @FXML private Label headerSubtitleLabel;
     @FXML private Button themeToggleButton;
+    @FXML private Label userInitialsBadge;
     @FXML private Label currentUserNameLabel;
     @FXML private Label currentUserRolePill;
     @FXML private Button authActionButton;
@@ -128,13 +129,20 @@ public class MainShellController {
         boolean isMember = context.getSessionContext().canContribute();
 
         if (isMember && current != null) {
-            currentUserNameLabel.setText(cleanDisplayName(current.displayName()));
+            String display = cleanDisplayName(current.displayName());
+            currentUserNameLabel.setText(display);
+            if (userInitialsBadge != null) {
+                userInitialsBadge.setText(extractInitials(display));
+            }
             currentUserRolePill.setText("Member");
             currentUserRolePill.getStyleClass().setAll("pill", "pill-bidet-ok");
             authActionButton.setText("Sign Out");
             authActionButton.getStyleClass().setAll("btn-secondary");
         } else {
-            currentUserNameLabel.setText("Emergency Finder");
+            currentUserNameLabel.setText("Guest Finder");
+            if (userInitialsBadge != null) {
+                userInitialsBadge.setText("GF");
+            }
             currentUserRolePill.setText("Guest");
             currentUserRolePill.getStyleClass().setAll("pill", "pill-slate");
             authActionButton.setText("Sign In / Create Account");
@@ -151,6 +159,17 @@ public class MainShellController {
         }
         String cleaned = rawName.replaceAll("\\s*\\((?:Viewer|Contributor|Moderator|Admin)\\)\\s*$", "").trim();
         return cleaned.isEmpty() ? rawName : cleaned;
+    }
+
+    private String extractInitials(String name) {
+        if (name == null || name.isBlank()) {
+            return "MB";
+        }
+        String[] parts = name.trim().split("\\s+");
+        if (parts.length == 1) {
+            return parts[0].substring(0, Math.min(2, parts[0].length())).toUpperCase();
+        }
+        return ("" + parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
     }
 
     private void setNodeVisible(Node node, boolean visible) {

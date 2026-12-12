@@ -51,7 +51,22 @@ class CssStylesheetValidationTest {
         assertTrue(missingLight.isEmpty(), "Tokens missing in light.css: " + missingLight);
         assertTrue(missingDark.isEmpty(), "Tokens missing in dark.css: " + missingDark);
         // Guard against JavaFX Region minWidth=2*radius overflow bug (e.g., slider tracks stretching across screen)
-        assertFalse(base.contains("999"), "Avoid 999px corner radii in JavaFX CSS; use bounded pill radii instead.");
+        assertFalse(base.contains("999"), "Avoid 999px corner radii in JavaFX CSS; use bounded radii instead.");
+    }
+
+    @Test
+    void stylesheetsEnforceStrictFlatDesignZeroShadowsOrGradients() throws Exception {
+        for (String path : List.of(
+                "src/main/resources/css/light.css",
+                "src/main/resources/css/dark.css",
+                "src/main/resources/css/base.css"
+        )) {
+            String css = Files.readString(Path.of(path), StandardCharsets.UTF_8).toLowerCase();
+            assertFalse(css.contains("dropshadow("), "Flat design violation: dropshadow found in " + path);
+            assertFalse(css.contains("innershadow("), "Flat design violation: innershadow found in " + path);
+            assertFalse(css.contains("linear-gradient("), "Flat design violation: linear-gradient found in " + path);
+            assertFalse(css.contains("radial-gradient("), "Flat design violation: radial-gradient found in " + path);
+        }
     }
 
     private Set<String> extractTokens(String css, Pattern pattern) {

@@ -31,7 +31,7 @@
                 <Label text="MAY BIDET BA?" style="-fx-text-fill: #2DD4BF; -fx-font-size: 13px; -fx-font-weight: bold;"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label fx:id="cardBadgeLabel" text="ELITE THRONE"
-                       style="-fx-background-color: #2DD4BF; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-padding: 4 10 4 10; -fx-background-radius: 12;"/>
+                       style="-fx-background-color: #14B8A6; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-padding: 3 8 3 8; -fx-background-radius: 4;"/>
             </HBox>
 
             <Label fx:id="cardVenueLabel" text="Select a Restroom"
@@ -40,7 +40,7 @@
                    style="-fx-text-fill: #CBD5E1; -fx-font-size: 13px;" wrapText="true"/>
 
             <HBox spacing="16.0" alignment="CENTER_LEFT"
-                  style="-fx-background-color: rgba(255,255,255,0.10); -fx-background-radius: 10; -fx-padding: 12;">
+                  style="-fx-background-color: #1E293B; -fx-border-color: #334155; -fx-border-width: 1; -fx-background-radius: 6; -fx-border-radius: 6; -fx-padding: 12;">
                 <VBox alignment="CENTER">
                     <Label fx:id="cardScoreLabel" text="0.00"
                            style="-fx-text-fill: #FFFFFF; -fx-font-size: 28px; -fx-font-weight: bold;"/>

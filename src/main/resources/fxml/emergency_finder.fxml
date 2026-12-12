@@ -53,11 +53,11 @@
         </HBox>
     </VBox>
 
-    <!-- High-Scannability Restroom Cards Feed (14px spacing + padding so clay shadows never clip) -->
+    <!-- High-Scannability 3-Zone Flat Restroom Cards Feed (12px spacing) -->
     <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="scroll-pane">
-        <VBox fx:id="cardsContainer" spacing="14.0">
+        <VBox fx:id="cardsContainer" spacing="12.0">
             <padding>
-                <Insets top="4" right="8" bottom="14" left="4"/>
+                <Insets top="2" right="4" bottom="12" left="0"/>
             </padding>
         </VBox>
     </ScrollPane>

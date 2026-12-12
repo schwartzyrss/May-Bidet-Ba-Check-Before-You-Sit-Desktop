@@ -1,138 +1,112 @@
 /* ==========================================================================
-   May Bidet Ba? : Dark Mode Claymorphism Tokens (Color Palette Locked)
-   Palette: Deep Slate Canvas (#0B1120), Sculpted Clay Cards (#131E32),
-   Obsidian Navy Sidebar (#090F1C), Controls (#1E293B),
-   Brand Teal (#14B8A6 / #0F766E), Mint (#5EEAD4), Warm Amber (#FDE68A)
+   May Bidet Ba? : Dark Theme Flat Design Tokens
+   Swiss Grid Discipline & Linear-Style Clarity (Zero Shadows, Zero Gradients)
    ========================================================================== */
 
 .root {
-    /* Surfaces */
+    /* Stepped Flat Surfaces */
     -color-bg-app: #0B1120;
-    -color-bg-surface: #131E32;
-    -color-bg-surface-hover: #17253D;
+    -color-bg-surface: #111827;
+    -color-bg-surface-hover: #172033;
     -color-bg-subtle: #1E293B;
+    -color-bg-muted-surface: #161F30;
     -color-bg-header-pill: #1E293B;
     -color-bg-input: #0F172A;
-    -color-bg-input-focus: #152238;
+    -color-bg-input-focus: #162033;
 
-    /* Borders & Dividers */
-    -color-border: #1E293B;
+    /* Crisp 1px Hairline Borders & Dividers */
+    -color-border: #1F2937;
     -color-border-strong: #334155;
-    -color-divider: #1E293B;
+    -color-border-subtle: #1E293B;
+    -color-divider: #1F2937;
 
-    /* Typography */
+    /* High-Contrast Typography (WCAG-AA+) */
     -color-text-primary: #F8FAFC;
-    -color-text-secondary: #CBD5E1;
-    -color-text-muted: #94A3B8;
+    -color-text-secondary: #94A3B8;
+    -color-text-muted: #64748B;
     -color-text-inverse: #FFFFFF;
 
-    /* Brand Teal */
-    -color-accent: #0F766E;
-    -color-accent-hover: #0D9488;
-    -color-accent-pressed: #115E59;
-    -color-accent-hi: #14B8A6;
-    -color-accent-soft: #134E4A;
-    -color-accent-soft-border: #2DD4BF;
+    /* Primary Brand Action (Teal) */
+    -color-accent: #0D9488;
+    -color-accent-hover: #14B8A6;
+    -color-accent-pressed: #0F766E;
+    -color-accent-hi: #2DD4BF;
+    -color-accent-soft: #064E3B;
+    -color-accent-soft-border: #14B8A6;
     -color-accent-text: #5EEAD4;
 
-    /* Obsidian Navy Sidebar */
-    -color-sidebar-bg: #090F1C;
-    -color-sidebar-bg-lo: #060B15;
-    -color-sidebar-border: #1E293B;
+    /* Full-Height Obsidian Sidebar */
+    -color-sidebar-bg: #090E1A;
+    -color-sidebar-border: #1F2937;
     -color-sidebar-text: #CBD5E1;
     -color-sidebar-muted: #94A3B8;
     -color-sidebar-hover: #1E293B;
-    -color-sidebar-hover-edge: #070D19;
     -color-sidebar-active-bg: #0F766E;
-    -color-sidebar-active-lo: #115E59;
+    -color-sidebar-active-hover: #0D9488;
     -color-sidebar-active-text: #FFFFFF;
-    -color-sidebar-active-bar: #2DD4BF;
-    -color-sidebar-brand: #2DD4BF;
-    -color-sidebar-chip-bg: #131E32;
+    -color-sidebar-active-bar: #14B8A6;
+    -color-sidebar-brand: #14B8A6;
+    -color-sidebar-chip-bg: #111827;
 
-    /* Semantic Badges — Locked to Dark Mint, Teal, Amber, Slate & Alert Red */
-    -color-ok-bg: #134E4A;
-    -color-ok-bg-lo: #0F3F3C;
-    -color-ok-border: #14B8A6;
-    -color-ok-edge: #092B29;
-    -color-ok-text: #5EEAD4;
+    /* Semantic Flat Tags — Dark Tinted Fill + 1px Crisp Border + High-Contrast Text */
+    /* Working Bidet / Verified */
+    -color-ok-bg: #064E3B;
+    -color-ok-border: #059669;
+    -color-ok-text: #A7F3D0;
+    -color-ok-stripe: #14B8A6;
 
-    -color-verified-bg: #134E4A;
-    -color-verified-bg-lo: #0F3F3C;
-    -color-verified-border: #14B8A6;
-    -color-verified-edge: #092B29;
-    -color-verified-text: #5EEAD4;
+    -color-verified-bg: #064E3B;
+    -color-verified-border: #059669;
+    -color-verified-text: #A7F3D0;
 
-    -color-gold-bg: #78350F;
-    -color-gold-bg-lo: #5C280B;
-    -color-gold-border: #D97706;
-    -color-gold-edge: #3F1A06;
-    -color-gold-text: #FDE68A;
+    /* Rating / Throne Tier (Indigo — Distinct from Bidet Status) */
+    -color-gold-bg: #1E1B4B;
+    -color-gold-border: #4F46E5;
+    -color-gold-text: #C7D2FE;
 
-    -color-info-bg: #1E293B;
-    -color-info-bg-lo: #172033;
-    -color-info-border: #334155;
-    -color-info-edge: #0C1322;
-    -color-info-text: #5EEAD4;
+    -color-info-bg: #1E1B4B;
+    -color-info-border: #4F46E5;
+    -color-info-text: #C7D2FE;
 
-    -color-warn-bg: #78350F;
-    -color-warn-bg-lo: #5C280B;
+    /* Pending Review / Needs Recheck / Weak / Paid */
+    -color-warn-bg: #451A03;
     -color-warn-border: #D97706;
-    -color-warn-edge: #3F1A06;
     -color-warn-text: #FDE68A;
+    -color-warn-stripe: #F59E0B;
+    -color-warn-solid: #D97706;
+    -color-warn-solid-hover: #F59E0B;
 
-    -color-danger-bg: #7F1D1D;
-    -color-danger-bg-lo: #5F1414;
-    -color-danger-border: #DC2626;
-    -color-danger-edge: #400C0C;
-    -color-danger-text: #FECACA;
+    /* Broken / No Bidet / Alert */
+    -color-danger-bg: #4C0519;
+    -color-danger-border: #E11D48;
+    -color-danger-text: #FECDD3;
+    -color-danger-stripe: #F43F5E;
     -color-danger-solid: #DC2626;
     -color-danger-solid-hover: #EF4444;
-    -color-danger-edge: #7F1D1D;
 
+    /* Neutral Flat Tag & Amenity Micro-Tag */
     -color-neutral-bg: #1E293B;
-    -color-neutral-bg-lo: #162033;
     -color-neutral-border: #334155;
-    -color-neutral-edge: #0B1220;
     -color-neutral-text: #CBD5E1;
 
-    /* Neutral Tactile Buttons */
+    /* Flat Secondary Buttons */
     -color-btn-secondary-bg: #1E293B;
-    -color-btn-secondary-lo: #172234;
-    -color-btn-secondary-hover: #28354B;
-    -color-btn-secondary-edge: #0A101D;
+    -color-btn-secondary-hover: #283548;
+    -color-btn-secondary-pressed: #0F172A;
     -color-btn-secondary-border: #334155;
-    -color-btn-secondary-text: #E2E8F0;
+    -color-btn-secondary-border-hover: #475569;
+    -color-btn-secondary-text: #F8FAFC;
 
-    /* Table */
+    /* Flat Tables */
     -color-table-header: #0F172A;
-    -color-table-row: #131E32;
-    -color-table-row-alt: #101A2C;
-    -color-table-row-hover: #1B2942;
-    -color-table-row-selected: #134E4A;
+    -color-table-row: #111827;
+    -color-table-row-alt: #0E1525;
+    -color-table-row-hover: #1E293B;
+    -color-table-row-selected: #064E3B;
     -color-table-row-selected-text: #F8FAFC;
 
-    /* Toast */
+    /* Flat Toast */
     -color-toast-bg: #1E293B;
     -color-toast-text: #F8FAFC;
     -color-toast-border: #334155;
-
-    /* 3-Layer Claymorphism Depth & Lighting Tokens */
-    -color-shadow: rgba(0, 0, 0, 0.30);
-    -color-shadow-hover: rgba(0, 0, 0, 0.48);
-    -color-clay-surface-hi: #18253D;
-    -color-clay-surface-lo: #131E32;
-    -color-clay-depth-edge: #080E1B;
-    -color-clay-light-rim: rgba(255, 255, 255, 0.08);
-    -color-clay-shadow: rgba(0, 0, 0, 0.42);
-    -color-clay-shadow-hover: rgba(0, 0, 0, 0.56);
-    -color-clay-inner-shadow: rgba(0, 0, 0, 0.36);
-
-    -color-clay-accent-depth: #083E3A;
-    -color-clay-accent-rim: rgba(45, 212, 191, 0.28);
-    -color-clay-accent-shadow: rgba(0, 0, 0, 0.48);
-
-    -color-clay-pill-rim: rgba(255, 255, 255, 0.10);
-    -color-clay-sidebar-rim: rgba(255, 255, 255, 0.08);
-    -color-clay-sidebar-shadow: rgba(0, 0, 0, 0.55);
 }

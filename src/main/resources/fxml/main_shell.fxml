@@ -15,8 +15,8 @@
 <HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="ph.maybidetba.controller.MainShellController">
 
-    <!-- Full-Height Navigation Sidebar -->
-    <VBox prefWidth="252.0" minWidth="236.0" maxWidth="264.0" styleClass="sidebar">
+    <!-- Full-Height Flat Navigation Sidebar (244px Fixed) -->
+    <VBox prefWidth="244.0" minWidth="244.0" maxWidth="244.0" styleClass="sidebar">
         <HBox styleClass="sidebar-brand-box">
             <StackPane fx:id="brandBadgeHolder" styleClass="brand-icon-badge"/>
             <VBox spacing="1.0">
@@ -60,10 +60,11 @@
 
             <Button fx:id="themeToggleButton" text="Dark" styleClass="btn-pill-toggle" onAction="#handleToggleTheme"/>
 
-            <!-- Current Mode Chip (Guest or Signed-In Member) -->
-            <HBox styleClass="user-profile-chip">
-                <Label fx:id="currentUserNameLabel" text="Emergency Finder" styleClass="text-bold"/>
-                <Label fx:id="currentUserRolePill" text="Guest" styleClass="pill, pill-slate"/>
+            <!-- Current Mode Chip (Guest or Signed-In Member with Flat Initials Badge) -->
+            <HBox styleClass="user-profile-chip" minWidth="-Infinity">
+                <Label fx:id="userInitialsBadge" text="GF" styleClass="user-initials-badge"/>
+                <Label fx:id="currentUserNameLabel" text="Emergency Finder" styleClass="text-bold" minWidth="-Infinity"/>
+                <Label fx:id="currentUserRolePill" text="Guest" styleClass="pill, pill-slate" minWidth="-Infinity"/>
             </HBox>
 
             <Button fx:id="authActionButton" text="Sign In / Create Account" styleClass="btn-primary" onAction="#handleAuthAction"/>
@@ -78,10 +79,10 @@
             </StackPane>
 
             <HBox fx:id="toastBanner" styleClass="toast-banner" visible="false" managed="false"
-                  maxWidth="520.0" maxHeight="44.0" StackPane.alignment="BOTTOM_RIGHT"
+                  maxWidth="520.0" maxHeight="42.0" StackPane.alignment="TOP_RIGHT"
                   onMouseClicked="#handleDismissToast">
                 <StackPane.margin>
-                    <Insets right="24" bottom="20"/>
+                    <Insets top="16" right="24"/>
                 </StackPane.margin>
                 <Circle radius="4.0" styleClass="toast-dot"/>
                 <Label fx:id="statusLabel" text="" styleClass="toast-label" wrapText="true"/>
