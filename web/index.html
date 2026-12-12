@@ -44,12 +44,6 @@
   </header>
 
   <main class="main-container">
-    <!-- Offline Demo Banner (hidden automatically once Supabase Publishable Key is connected) -->
-    <div id="demoBanner" class="mode-banner hidden" style="margin-bottom: 12px;">
-      <span>Offline Demo Data · Add your Supabase Publishable Key in Account tab for live sync.</span>
-      <button id="btnGoConnect" class="btn btn-secondary" style="padding: 5px 10px; font-size: 11.5px;" type="button">Connect</button>
-    </div>
-
     <!-- ==================== VIEW 1: EMERGENCY FINDER ==================== -->
     <section id="viewFinder" class="view-panel active">
       <div class="clay-card">
@@ -345,29 +339,6 @@
           </div>
           <button class="btn btn-primary btn-full" type="submit">Create Member Account</button>
         </form>
-      </div>
-
-      <!-- Supabase Live Sync Connection Card -->
-      <div class="clay-card" style="display:flex; flex-direction:column; gap:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <h2 class="venue-title">Supabase Live Sync</h2>
-          <span id="cloudPill" class="pill pill-amber">Demo Mode</span>
-        </div>
-        <p class="muted-text" style="margin:0;">
-          Connect with your <strong>Publishable Key</strong> (<code>sb_publishable_...</code>) to share live data with your Desktop app. Never enter a secret key here.
-        </p>
-        <div class="field-group">
-          <label class="field-label" for="cfgUrl">Supabase Project URL</label>
-          <input id="cfgUrl" class="clay-input" placeholder="https://rhcglsyxklgsddbjecrk.supabase.co" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="cfgPubKey">Publishable Key (sb_publishable_...)</label>
-          <div class="password-wrap">
-            <input id="cfgPubKey" type="password" placeholder="Paste SUPABASE_PUBLISHABLE_KEY" />
-            <button class="eye-btn" type="button" data-eye-target="cfgPubKey" aria-label="Show publishable key"></button>
-          </div>
-        </div>
-        <button id="btnSaveCloud" class="btn btn-primary btn-full" type="button">Connect &amp; Sync Now</button>
       </div>
     </section>
   </main>

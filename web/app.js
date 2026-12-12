@@ -6,10 +6,7 @@ import {
   flagIssueEntry,
   getActiveMember,
   getFavorites,
-  getSupabaseConfig,
-  isSupabaseConnected,
   registerMember,
-  saveSupabaseConfig,
   signInMember,
   signOutMember,
   submitReviewEntry,
@@ -181,13 +178,6 @@ function syncMemberUi() {
 
   $("addGuestGate").classList.toggle("hidden", isMember);
   $("addRestroomForm").classList.toggle("hidden", !isMember);
-
-  const cfg = getSupabaseConfig();
-  $("cfgUrl").value = cfg.url;
-  $("cfgPubKey").value = cfg.pubKey;
-  const connected = isSupabaseConnected();
-  $("cloudPill").textContent = connected ? "Live Sync ON" : "Demo Mode";
-  $("cloudPill").className = `pill ${connected ? "pill-mint" : "pill-amber"}`;
 }
 
 // ---------- Data Loading & Emergency Finder Rendering ----------
@@ -200,8 +190,7 @@ async function reloadData() {
 
     const isLive = res.mode === "SUPABASE";
     $("syncDot").classList.toggle("offline", !isLive);
-    $("syncModeText").textContent = isLive ? "Supabase Live" : "Offline Demo Mode";
-    $("demoBanner").classList.toggle("hidden", isLive);
+    $("syncModeText").textContent = isLive ? "Live" : "Offline Mode";
 
     populateCities();
     renderFinderCards();
@@ -437,7 +426,6 @@ function wireEvents() {
     btn.addEventListener("click", () => switchView(btn.dataset.nav));
   });
   $("btnHeaderAuth").addEventListener("click", () => switchView("viewAccount"));
-  $("btnGoConnect").addEventListener("click", () => switchView("viewAccount"));
   $("btnBackFinder").addEventListener("click", () => switchView("viewFinder"));
   $("btnPromptSignIn").addEventListener("click", () => switchView("viewAccount"));
   $("btnAddSignIn").addEventListener("click", () => switchView("viewAccount"));
@@ -717,18 +705,6 @@ function wireEvents() {
     renderFinderCards();
     switchView("viewFinder");
     showToast("Signed out — browsing as Emergency Finder Guest.");
-  });
-
-  // Supabase Live Sync Config
-  $("btnSaveCloud").addEventListener("click", async () => {
-    try {
-      saveSupabaseConfig($("cfgUrl").value, $("cfgPubKey").value);
-      syncMemberUi();
-      await reloadData();
-      showToast(isSupabaseConnected() ? "Connected to Supabase & synced!" : "Switched to Offline Demo mode.");
-    } catch (err) {
-      showToast(err.message);
-    }
   });
 }
 
