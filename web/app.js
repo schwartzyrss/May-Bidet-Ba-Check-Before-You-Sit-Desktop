@@ -85,8 +85,13 @@ function bidetPillClass(status) {
 function scorePillClass(weighted, badge) {
   if (badge === "Unrated" || weighted <= 0) return "pill-slate";
   if (badge === "Emergency Only" || weighted < 2.5) return "pill-red";
-  if (weighted >= 4.25 || badge === "Elite Throne") return "pill-amber";
-  return "pill-mint";
+  return "pill-indigo";
+}
+
+function bidetStripeClass(status) {
+  if (status === "WORKING") return "stripe-ok";
+  if (status === "WEAK_PRESSURE" || status === "PAY_LOUNGE_ONLY") return "stripe-warn";
+  return "stripe-danger";
 }
 
 function genderLabel(g) {
@@ -281,7 +286,7 @@ function renderFinderCards() {
     const distPill = r._distKm != null ? `<span class="pill pill-slate">📍 ${r._distKm.toFixed(1)} km</span>` : "";
 
     return `
-      <article class="clay-card restroom-card" data-open-id="${escapeHtml(r.id)}">
+      <article class="clay-card restroom-card ${bidetStripeClass(r.bidet_status)}" data-open-id="${escapeHtml(r.id)}">
         <div class="card-head">
           <div>
             <h3 class="venue-title">${escapeHtml(r.venue_name)}</h3>
@@ -302,7 +307,7 @@ function renderFinderCards() {
           ${r.has_tissue ? `<span class="amenity-chip">✓ Tissue</span>` : ""}
           ${r.has_soap ? `<span class="amenity-chip">✓ Soap</span>` : ""}
           ${r.has_working_lock ? `<span class="amenity-chip">✓ Lock</span>` : ""}
-          ${r.has_aircon ? `<span class="amenity-chip">✓ Aircon</span>` : ""}
+          ${r.has_aircon ? `<span class="amenity-chip">✓ AC</span>` : ""}
           <span class="amenity-chip muted">${m.count} ${m.count === 1 ? "review" : "reviews"}</span>
         </div>
 
@@ -312,7 +317,7 @@ function renderFinderCards() {
             <button class="btn-icon" data-maps-id="${escapeHtml(r.id)}" type="button">📍 Maps</button>
             <button class="btn-icon" data-share-id="${escapeHtml(r.id)}" type="button">Share</button>
           </div>
-          <button class="btn btn-primary" data-inspect-id="${escapeHtml(r.id)}" type="button">Inspect &amp; Review</button>
+          <button class="btn btn-outline-accent" data-inspect-id="${escapeHtml(r.id)}" type="button">Inspect &amp; Review →</button>
         </div>
       </article>`;
   }).join("");
