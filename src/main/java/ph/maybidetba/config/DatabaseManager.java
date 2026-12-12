@@ -35,7 +35,15 @@ public class DatabaseManager {
     private final Path dbFilePath;
 
     public DatabaseManager() {
-        this(Paths.get(DEFAULT_DB_DIR, DEFAULT_DB_FILE));
+        this(resolveDefaultDbPath());
+    }
+
+    public static Path resolveDefaultDbPath() {
+        String appHome = System.getProperty("maybidetba.home");
+        if (appHome != null && !appHome.isBlank()) {
+            return Paths.get(appHome.trim(), DEFAULT_DB_DIR, DEFAULT_DB_FILE);
+        }
+        return Paths.get(DEFAULT_DB_DIR, DEFAULT_DB_FILE);
     }
 
     public DatabaseManager(Path dbFilePath) {

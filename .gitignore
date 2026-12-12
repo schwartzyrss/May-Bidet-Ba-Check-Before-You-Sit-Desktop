@@ -34,4 +34,8 @@ venv/
 .vercel/
 dist-web/
 
+# Packaged Desktop App exports (contains bundled JRE + binaries)
+dist-desktop/
+
+
 

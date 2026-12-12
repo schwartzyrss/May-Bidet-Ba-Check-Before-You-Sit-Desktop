@@ -56,6 +56,12 @@ public class App extends Application {
         this.seedDemo = false;
 
         primaryStage.setTitle("May Bidet Ba? : Check Before You Sit Desktop");
+        try (var iconStream = getClass().getResourceAsStream("/icons/app_icon.png")) {
+            if (iconStream != null) {
+                primaryStage.getIcons().add(new javafx.scene.image.Image(iconStream));
+            }
+        } catch (Exception ignored) {
+        }
         primaryStage.setMinWidth(1040);
         primaryStage.setMinHeight(700);
         primaryStage.setScene(scene);

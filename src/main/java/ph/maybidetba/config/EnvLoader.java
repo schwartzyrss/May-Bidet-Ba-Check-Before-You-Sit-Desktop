@@ -39,8 +39,8 @@ public final class EnvLoader {
             return cachedDotEnv;
         }
         Map<String, String> map = new HashMap<>();
-        Path envPath = Paths.get(".env");
-        if (Files.isRegularFile(envPath)) {
+        Path envPath = resolveDotEnvPath();
+        if (envPath != null && Files.isRegularFile(envPath)) {
             try {
                 List<String> lines = Files.readAllLines(envPath, StandardCharsets.UTF_8);
                 for (String raw : lines) {
@@ -66,5 +66,20 @@ public final class EnvLoader {
         }
         cachedDotEnv = map;
         return map;
+    }
+
+    private static Path resolveDotEnvPath() {
+        Path cwdEnv = Paths.get(".env");
+        if (Files.isRegularFile(cwdEnv)) {
+            return cwdEnv;
+        }
+        String appHome = System.getProperty("maybidetba.home");
+        if (appHome != null && !appHome.isBlank()) {
+            Path homeEnv = Paths.get(appHome.trim(), ".env");
+            if (Files.isRegularFile(homeEnv)) {
+                return homeEnv;
+            }
+        }
+        return cwdEnv;
     }
 }
