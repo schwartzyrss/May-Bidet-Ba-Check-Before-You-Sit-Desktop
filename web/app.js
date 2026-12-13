@@ -2,6 +2,8 @@ import {
   computeMetrics,
   confirmStillWorkingEntry,
   createRestroomEntry,
+  deleteFlagEntry,
+  deleteReviewEntry,
   fetchAllRestrooms,
   flagIssueEntry,
   getActiveMember,
@@ -371,11 +373,16 @@ function renderDetail(id) {
       Poopability: ${m.avgPoop.toFixed(2)} · Cleanliness: ${m.avgClean.toFixed(2)} · Water Pressure: ${m.avgPress.toFixed(2)} (${m.count} reviews)
     </div>`;
 
+  const myUserId = state.member?.userId || null;
   const feedParts = [];
   for (const fl of r.flags || []) {
+    const canDelete = Boolean(myUserId && fl.id && fl.auth_user_id === myUserId);
     feedParts.push(`
       <div class="flag-item">
-        <strong>FLAG · ${escapeHtml(fl.issue_type)} (${escapeHtml(fl.status || "OPEN")}) — ${escapeHtml(fl.reporter_name || "Member")}</strong>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <strong>FLAG · ${escapeHtml(fl.issue_type)} (${escapeHtml(fl.status || "OPEN")}) — ${escapeHtml(fl.reporter_name || "Member")}</strong>
+          ${canDelete ? `<button class="btn btn-secondary" style="padding:2px 8px; font-size:11px;" data-del-flag="${escapeHtml(fl.id)}" type="button">Delete</button>` : ""}
+        </div>
         <span>${escapeHtml(fl.details || "")}</span>
       </div>`);
   }
@@ -388,9 +395,13 @@ function renderDetail(id) {
       </div>`);
   }
   for (const rev of r.reviews || []) {
+    const canDelete = Boolean(myUserId && rev.id && rev.auth_user_id === myUserId);
     feedParts.push(`
       <div class="review-item">
-        <strong>${escapeHtml(rev.reviewer_name || "Member")} · ${escapeHtml(rev.visited_date || "")} · ${escapeHtml(rev.crowd_level || "MODERATE")}</strong>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <strong>${escapeHtml(rev.reviewer_name || "Member")} · ${escapeHtml(rev.visited_date || "")} · ${escapeHtml(rev.crowd_level || "MODERATE")}</strong>
+          ${canDelete ? `<button class="btn btn-secondary" style="padding:2px 8px; font-size:11px;" data-del-review="${escapeHtml(rev.id)}" type="button">Delete</button>` : ""}
+        </div>
         <span style="color:var(--accent-text); font-weight:700; font-size:12px;">
           Poopability ${rev.poopability_rating}/5 · Cleanliness ${rev.cleanliness_rating}/5 · Pressure ${rev.water_pressure_rating}/5
         </span>
@@ -432,6 +443,34 @@ function wireEvents() {
   });
 
   // Navigation
+  $("detailFeed").addEventListener("click", async (e) => {
+    const revBtn = e.target.closest("[data-del-review]");
+    if (revBtn) {
+      revBtn.disabled = true;
+      try {
+        await deleteReviewEntry(revBtn.dataset.delReview);
+        showToast("Review deleted.");
+        await reloadData();
+      } catch (err) {
+        revBtn.disabled = false;
+        showToast(err.message || "Could not delete review.");
+      }
+      return;
+    }
+    const flagBtn = e.target.closest("[data-del-flag]");
+    if (flagBtn) {
+      flagBtn.disabled = true;
+      try {
+        await deleteFlagEntry(flagBtn.dataset.delFlag);
+        showToast("Flag deleted.");
+        await reloadData();
+      } catch (err) {
+        flagBtn.disabled = false;
+        showToast(err.message || "Could not delete flag.");
+      }
+    }
+  });
+
   document.querySelectorAll(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.nav));
   });

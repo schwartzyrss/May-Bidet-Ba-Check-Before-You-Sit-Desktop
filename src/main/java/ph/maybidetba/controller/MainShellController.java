@@ -37,6 +37,7 @@ public class MainShellController {
         EMERGENCY("/fxml/emergency_finder.fxml", "Emergency Finder", "Filter fast by Working Bidet, City, Favorites, Free, PWD, and Tissue"),
         DIRECTORY("/fxml/restroom_directory.fxml", "Restroom Directory", "Live overview metrics, sortable master table, and quick detail drawer"),
         DETAIL("/fxml/restroom_detail.fxml", "Restroom Detail & Field Reviews", "Weighted score breakdown, quick check-in, reviews, and issue flagging"),
+        STUDIO("/fxml/studio.fxml", "Export & Card Studio", "Generate shareable PNG review cards and filtered PDF restroom guides"),
         FORM("/fxml/restroom_form.fxml", "Add / Edit Restroom", "Submit new restrooms with duplicate venue check and photo attachment");
 
         final String fxmlPath;
@@ -54,6 +55,7 @@ public class MainShellController {
     @FXML private Button navEmergency;
     @FXML private Button navDirectory;
     @FXML private Button navDetail;
+    @FXML private Button navStudio;
     @FXML private Label navContributeSection;
     @FXML private Button navForm;
 
@@ -94,6 +96,7 @@ public class MainShellController {
                 ViewKey.EMERGENCY, navEmergency,
                 ViewKey.DIRECTORY, navDirectory,
                 ViewKey.DETAIL, navDetail,
+                ViewKey.STUDIO, navStudio,
                 ViewKey.FORM, navForm
         );
 
@@ -122,6 +125,31 @@ public class MainShellController {
         }
 
         triggerStartupCloudSync();
+        restorePersistedCloudSessionAsync();
+    }
+
+    private void restorePersistedCloudSessionAsync() {
+        if (!context.getSessionContext().isGuest()) {
+            return;
+        }
+        String savedRefresh = context.getAppPreferences().getCloudRefreshToken();
+        if (savedRefresh == null || savedRefresh.isBlank() || !context.getSupabaseAuthService().isConfigured()) {
+            return;
+        }
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> context.getAuthService().restoreCloudSessionIfSaved())
+                .thenAccept(opt -> opt.ifPresent(outcome -> Platform.runLater(() -> {
+                    if (outcome.user() == null || !context.getSessionContext().isGuest()) return;
+                    context.getSessionContext().setCurrentUser(outcome.user());
+                    if (outcome.cloudSession() != null) {
+                        var cs = outcome.cloudSession();
+                        context.getSessionContext().setCloudSession(
+                                cs.userId(), cs.email(), cs.accessToken(), cs.refreshToken());
+                    }
+                    applyTwoUserMode();
+                    ViewController active = getActiveController();
+                    if (active != null) active.onShow();
+                    setStatus("Restored cloud session for " + cleanDisplayName(outcome.user().displayName()) + ".");
+                })));
     }
 
     private void applyTwoUserMode() {
@@ -179,7 +207,7 @@ public class MainShellController {
 
     private boolean isAuthorizedFor(ViewKey key) {
         return switch (key) {
-            case EMERGENCY, DIRECTORY, DETAIL -> true;
+            case EMERGENCY, DIRECTORY, DETAIL, STUDIO -> true;
             case FORM -> context.getSessionContext().canContribute();
         };
     }
@@ -236,12 +264,14 @@ public class MainShellController {
         navEmergency.setGraphic(UiIcons.icon(UiIcons.BOLT, 15, "nav-icon"));
         navDirectory.setGraphic(UiIcons.icon(UiIcons.LIST_GRID, 15, "nav-icon"));
         navDetail.setGraphic(UiIcons.icon(UiIcons.STAR, 15, "nav-icon"));
+        navStudio.setGraphic(UiIcons.icon(UiIcons.SPARKLES, 15, "nav-icon"));
         navForm.setGraphic(UiIcons.icon(UiIcons.PLUS_CIRCLE, 15, "nav-icon"));
 
         navEmergency.setTooltip(new Tooltip("Emergency Finder (Ctrl+1)"));
         navDirectory.setTooltip(new Tooltip("Restroom Directory (Ctrl+2)"));
         navDetail.setTooltip(new Tooltip("Detail & Field Reviews (Ctrl+3)"));
-        navForm.setTooltip(new Tooltip("Add / Edit Restroom (Ctrl+4 or Ctrl+N)"));
+        navStudio.setTooltip(new Tooltip("Export & Card Studio (Ctrl+4)"));
+        navForm.setTooltip(new Tooltip("Add / Edit Restroom (Ctrl+N)"));
         themeToggleButton.setTooltip(new Tooltip("Toggle Light / Dark Theme (Ctrl+Shift+T)"));
     }
 
@@ -257,7 +287,8 @@ public class MainShellController {
                     case DIGIT1 -> { navigateTo(ViewKey.EMERGENCY); event.consume(); }
                     case DIGIT2 -> { navigateTo(ViewKey.DIRECTORY); event.consume(); }
                     case DIGIT3 -> { navigateTo(ViewKey.DETAIL); event.consume(); }
-                    case DIGIT4, N -> {
+                    case DIGIT4 -> { navigateTo(ViewKey.STUDIO); event.consume(); }
+                    case N -> {
                         if (context.getSessionContext().canContribute()) {
                             openNewRestroomForm();
                         }
@@ -459,5 +490,6 @@ public class MainShellController {
     @FXML private void showEmergencyFinder() { navigateTo(ViewKey.EMERGENCY); }
     @FXML private void showDirectory() { navigateTo(ViewKey.DIRECTORY); }
     @FXML private void showDetail() { navigateTo(ViewKey.DETAIL); }
+    @FXML private void showStudio() { navigateTo(ViewKey.STUDIO); }
     @FXML private void showAddForm() { openNewRestroomForm(); }
 }

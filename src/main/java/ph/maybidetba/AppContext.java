@@ -69,6 +69,7 @@ public class AppContext {
         this.supabaseSyncService = new SupabaseSyncService(
                 venueDao, restroomDao, reviewDao, statusReportDao, favoriteDao,
                 sourcePostDao, userDao, auditLogDao, appPreferences);
+        this.authService.setAppPreferences(this.appPreferences);
         this.authService.setSupabaseAuthService(this.supabaseAuthService);
         this.authService.setSupabaseSyncService(this.supabaseSyncService);
         this.restroomService.setSupabaseSyncService(this.supabaseSyncService);

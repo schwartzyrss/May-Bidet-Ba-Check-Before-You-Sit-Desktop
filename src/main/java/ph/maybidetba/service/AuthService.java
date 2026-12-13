@@ -1,5 +1,6 @@
 package ph.maybidetba.service;
 
+import ph.maybidetba.config.AppPreferences;
 import ph.maybidetba.dao.AuditLogDao;
 import ph.maybidetba.dao.UserDao;
 import ph.maybidetba.model.AuditLog;
@@ -21,8 +22,10 @@ public class AuthService {
 
     private final UserDao userDao;
     private final AuditLogDao auditLogDao;
+    private AppPreferences appPreferences;
     private SupabaseAuthService supabaseAuthService;
     private SupabaseSyncService supabaseSyncService;
+    private volatile SupabaseAuthService.AuthSession activeCloudSession;
 
     public record AuthOutcome(
             User user,
@@ -36,12 +39,73 @@ public class AuthService {
         this.auditLogDao = auditLogDao;
     }
 
+    public void setAppPreferences(AppPreferences appPreferences) {
+        this.appPreferences = appPreferences;
+    }
+
     public void setSupabaseAuthService(SupabaseAuthService supabaseAuthService) {
         this.supabaseAuthService = supabaseAuthService;
     }
 
     public void setSupabaseSyncService(SupabaseSyncService supabaseSyncService) {
         this.supabaseSyncService = supabaseSyncService;
+        if (this.supabaseSyncService != null) {
+            this.supabaseSyncService.setTokenRefresher(this::ensureFreshCloudAccessToken);
+        }
+    }
+
+    private synchronized String ensureFreshCloudAccessToken() {
+        SupabaseAuthService.AuthSession cur = this.activeCloudSession;
+        if (cur == null || !cur.hasActiveToken()) return null;
+        if (!cur.isExpired()) return cur.accessToken();
+        if (supabaseAuthService == null || !supabaseAuthService.isConfigured()
+                || cur.refreshToken() == null || cur.refreshToken().isBlank()) {
+            return cur.accessToken();
+        }
+        try {
+            SupabaseAuthService.AuthSession refreshed = supabaseAuthService.refreshSession(cur.refreshToken());
+            applyActiveCloudSession(refreshed);
+            return refreshed.accessToken();
+        } catch (Exception ignored) {
+            return cur.accessToken();
+        }
+    }
+
+    private void applyActiveCloudSession(SupabaseAuthService.AuthSession session) {
+        this.activeCloudSession = session;
+        if (supabaseSyncService != null) {
+            supabaseSyncService.setAuthAccessToken(session != null ? session.accessToken() : null);
+            supabaseSyncService.setAuthUserId(session != null ? session.userId() : null);
+        }
+        if (appPreferences != null && session != null && session.refreshToken() != null && !session.refreshToken().isBlank()) {
+            appPreferences.saveCloudSession(session.email(), session.refreshToken());
+        }
+    }
+
+    /** Restores a previously saved Supabase Auth session on Desktop startup using its stored refresh token. */
+    public Optional<AuthOutcome> restoreCloudSessionIfSaved() {
+        if (appPreferences == null || supabaseAuthService == null || !supabaseAuthService.isConfigured()) {
+            return Optional.empty();
+        }
+        String savedRefresh = appPreferences.getCloudRefreshToken();
+        if (savedRefresh == null || savedRefresh.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            SupabaseAuthService.AuthSession session = supabaseAuthService.refreshSession(savedRefresh);
+            if (!session.hasActiveToken()) {
+                return Optional.empty();
+            }
+            User localUser = userDao.upsertCloudAuthUser(
+                    session.userId(), session.email(), session.username(), session.displayName());
+            applyActiveCloudSession(session);
+            return Optional.of(new AuthOutcome(localUser, session, false, "Restored cloud session."));
+        } catch (SecurityException expired) {
+            appPreferences.clearCloudSession();
+            return Optional.empty();
+        } catch (Exception offline) {
+            return Optional.empty();
+        }
     }
 
     /**
@@ -59,16 +123,16 @@ public class AuthService {
             SupabaseAuthService.AuthSession session = supabaseAuthService.signInWithEmail(trimmed, plainPassword);
             User localUser = userDao.upsertCloudAuthUser(
                     session.userId(), session.email(), session.username(), session.displayName());
-            if (supabaseSyncService != null && session.hasActiveToken()) {
-                supabaseSyncService.setAuthAccessToken(session.accessToken());
-            }
+            applyActiveCloudSession(session);
             logAudit(localUser, "CLOUD_LOGIN", "users", localUser.id(),
                     "Signed in via Supabase Auth as " + session.email());
             return new AuthOutcome(localUser, session, false, "Signed in with Supabase cloud account.");
         }
         User local = authenticate(trimmed, plainPassword);
+        this.activeCloudSession = null;
         if (supabaseSyncService != null) {
             supabaseSyncService.setAuthAccessToken(null);
+            supabaseSyncService.setAuthUserId(null);
         }
         return new AuthOutcome(local, null, false, null);
     }
@@ -107,24 +171,29 @@ public class AuthService {
             }
             User localUser = userDao.upsertCloudAuthUser(
                     session.userId(), session.email(), session.username(), session.displayName());
-            if (supabaseSyncService != null && session.hasActiveToken()) {
-                supabaseSyncService.setAuthAccessToken(session.accessToken());
-            }
+            applyActiveCloudSession(session);
             logAudit(localUser, "CLOUD_REGISTER", "users", localUser.id(),
                     "Created unified Supabase Auth account for " + session.email());
             return new AuthOutcome(localUser, session, false, "Welcome! Cloud account synced across Desktop & Mobile.");
         }
 
         User created = registerContributor(trimmed, displayName, plainPassword, confirmPassword);
+        this.activeCloudSession = null;
         if (supabaseSyncService != null) {
             supabaseSyncService.setAuthAccessToken(null);
+            supabaseSyncService.setAuthUserId(null);
         }
         return new AuthOutcome(created, null, false, null);
     }
 
     public void signOutCloudSession(String accessToken) {
+        this.activeCloudSession = null;
+        if (appPreferences != null) {
+            appPreferences.clearCloudSession();
+        }
         if (supabaseSyncService != null) {
             supabaseSyncService.setAuthAccessToken(null);
+            supabaseSyncService.setAuthUserId(null);
         }
         if (supabaseAuthService != null && accessToken != null && !accessToken.isBlank()) {
             supabaseAuthService.signOut(accessToken);

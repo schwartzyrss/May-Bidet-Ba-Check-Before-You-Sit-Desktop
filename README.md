@@ -94,6 +94,11 @@ mvn test
 python -m unittest discover -s pipeline/tests -v
 ```
 
+### Mobile Web PWA (Node.js)
+```powershell
+node --test web/tests/pwa.test.mjs
+```
+
 ---
 
 ## Repository Structure

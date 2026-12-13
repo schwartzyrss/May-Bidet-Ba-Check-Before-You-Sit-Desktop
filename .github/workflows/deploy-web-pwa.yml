@@ -27,6 +27,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js & run Mobile PWA unit tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run Mobile PWA tests & syntax checks
+        run: |
+          node --check web/supabaseClient.js
+          node --check web/app.js
+          node --check web/sw.js
+          node --test web/tests/pwa.test.mjs
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 

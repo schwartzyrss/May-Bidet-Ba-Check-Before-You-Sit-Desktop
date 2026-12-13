@@ -124,5 +124,14 @@ class AuthAndRbacTest {
         assertEquals("Maria C.", second.displayName());
         assertTrue(ctx.getUserDao().findByCloudAuthId(active.userId()).isPresent());
         assertTrue(ctx.getUserDao().findByEmail("MARIA@EXAMPLE.COM").isPresent());
+
+        // 5. Auth user ID & token refresher hooks on SupabaseSyncService
+        ctx.getSupabaseSyncService().setAuthUserId(active.userId());
+        ctx.getSupabaseSyncService().setAuthAccessToken(active.accessToken());
+        assertEquals(active.userId(), ctx.getSupabaseSyncService().getAuthUserId());
+        assertEquals(active.accessToken(), ctx.getSupabaseSyncService().getAuthAccessToken());
+        ctx.getAuthService().signOutCloudSession(null);
+        assertNull(ctx.getSupabaseSyncService().getAuthUserId());
+        assertNull(ctx.getSupabaseSyncService().getAuthAccessToken());
     }
 }

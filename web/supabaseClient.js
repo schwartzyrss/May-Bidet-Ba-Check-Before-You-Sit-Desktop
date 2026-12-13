@@ -498,6 +498,7 @@ export async function createRestroomEntry(payload) {
   const [savedVenue] = await vResp.json();
 
   const nowIso = new Date().toISOString();
+  const activeMember = getActiveMember();
   const restroomBody = [{
     venue_id: savedVenue.id,
     location_detail: locationDetail,
@@ -516,7 +517,8 @@ export async function createRestroomEntry(payload) {
     has_aircon: payload.has_aircon,
     is_pwd_accessible: payload.is_pwd_accessible,
     verification_status: "VERIFIED",
-    last_verified_at: nowIso
+    last_verified_at: nowIso,
+    ...(activeMember?.userId ? { auth_user_id: activeMember.userId } : {})
   }];
   const rResp = await fetch(`${url}/rest/v1/restrooms?on_conflict=venue_id,location_detail,gender_access`, {
     method: "POST",
@@ -556,9 +558,25 @@ export async function submitReviewEntry(restroom, review, member) {
   const resp = await fetch(`${url}/rest/v1/reviews?on_conflict=review_key`, {
     method: "POST",
     headers,
-    body: JSON.stringify([{ ...newReview, restroom_id: restroom.id, review_key: reviewKey }])
+    body: JSON.stringify([{
+      ...newReview,
+      restroom_id: restroom.id,
+      review_key: reviewKey,
+      ...(member?.userId ? { auth_user_id: member.userId } : {})
+    }])
   });
-  if (!resp.ok) throw new Error(`Failed saving review (HTTP ${resp.status})`);
+  if (!resp.ok) throw new Error(await readSupabaseError(resp, "Failed saving review"));
+}
+
+export async function deleteReviewEntry(reviewId) {
+  if (!reviewId || !isSupabaseConnected()) return;
+  await refreshCloudSessionIfNeeded();
+  const { url, pubKey } = getSupabaseConfig();
+  const resp = await fetch(`${url}/rest/v1/reviews?id=eq.${encodeURIComponent(reviewId)}`, {
+    method: "DELETE",
+    headers: buildHeaders(pubKey, false)
+  });
+  if (!resp.ok) throw new Error(await readSupabaseError(resp, "Could not delete review"));
 }
 
 export async function confirmStillWorkingEntry(restroom) {
@@ -616,10 +634,22 @@ export async function flagIssueEntry(restroom, issueType, details, member) {
       reporter_name: flag.reporter_name,
       issue_type: flag.issue_type,
       details: flag.details,
-      status: "OPEN"
+      status: "OPEN",
+      ...(member?.userId ? { auth_user_id: member.userId } : {})
     }])
   });
-  if (!resp.ok) throw new Error(`Flag failed (HTTP ${resp.status})`);
+  if (!resp.ok) throw new Error(await readSupabaseError(resp, "Flag failed"));
+}
+
+export async function deleteFlagEntry(flagId) {
+  if (!flagId || !isSupabaseConnected()) return;
+  await refreshCloudSessionIfNeeded();
+  const { url, pubKey } = getSupabaseConfig();
+  const resp = await fetch(`${url}/rest/v1/status_reports?id=eq.${encodeURIComponent(flagId)}`, {
+    method: "DELETE",
+    headers: buildHeaders(pubKey, false)
+  });
+  if (!resp.ok) throw new Error(await readSupabaseError(resp, "Could not delete flag"));
 }
 
 // ---------- Unified Member Accounts (Supabase Auth + Local Offline Fallback) ----------
@@ -858,10 +888,15 @@ export async function toggleFavoriteEntry(username, restroomId) {
     try {
       const { url, pubKey } = getSupabaseConfig();
       if (added) {
+        const active = getActiveMember();
         await fetch(`${url}/rest/v1/user_favorites?on_conflict=username,restroom_id`, {
           method: "POST",
           headers: buildHeaders(pubKey, true),
-          body: JSON.stringify([{ username, restroom_id: restroomId }])
+          body: JSON.stringify([{
+            username,
+            restroom_id: restroomId,
+            ...(active?.userId ? { auth_user_id: active.userId } : {})
+          }])
         });
       } else {
         await fetch(

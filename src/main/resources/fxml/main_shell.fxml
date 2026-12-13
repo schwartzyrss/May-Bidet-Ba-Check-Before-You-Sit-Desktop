@@ -31,6 +31,7 @@
         <Button fx:id="navEmergency" text="Emergency Finder" styleClass="nav-button" onAction="#showEmergencyFinder"/>
         <Button fx:id="navDirectory" text="Restroom Directory" styleClass="nav-button" onAction="#showDirectory"/>
         <Button fx:id="navDetail" text="Detail &amp; Field Reviews" styleClass="nav-button" onAction="#showDetail"/>
+        <Button fx:id="navStudio" text="Export &amp; Card Studio" styleClass="nav-button" onAction="#showStudio"/>
 
         <Label fx:id="navContributeSection" text="CONTRIBUTE" styleClass="nav-section-label"/>
         <Button fx:id="navForm" text="Add / Edit Restroom" styleClass="nav-button" onAction="#showAddForm"/>

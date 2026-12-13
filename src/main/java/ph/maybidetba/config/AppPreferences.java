@@ -13,6 +13,8 @@ public final class AppPreferences {
     private static final String KEY_EMERGENCY_SORT = "emergency.sortMode";
     private static final String KEY_SUPABASE_URL = "supabase.url";
     private static final String KEY_SUPABASE_PUB_KEY = "supabase.publishableKey";
+    private static final String KEY_CLOUD_REFRESH_TOKEN = "supabase.auth.refreshToken";
+    private static final String KEY_CLOUD_EMAIL = "supabase.auth.email";
 
     private final Preferences prefs;
 
@@ -82,5 +84,27 @@ public final class AppPreferences {
                     "Desktop client must ONLY store SUPABASE_PUBLISHABLE_KEY (sb_publishable_...), never a secret key.");
         }
         prefs.put(KEY_SUPABASE_PUB_KEY, trimmed);
+    }
+
+    public String getCloudRefreshToken() {
+        return prefs.get(KEY_CLOUD_REFRESH_TOKEN, "");
+    }
+
+    public String getCloudEmail() {
+        return prefs.get(KEY_CLOUD_EMAIL, "");
+    }
+
+    public void saveCloudSession(String email, String refreshToken) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            prefs.put(KEY_CLOUD_REFRESH_TOKEN, refreshToken.trim());
+        }
+        if (email != null && !email.isBlank()) {
+            prefs.put(KEY_CLOUD_EMAIL, email.trim().toLowerCase());
+        }
+    }
+
+    public void clearCloudSession() {
+        prefs.remove(KEY_CLOUD_REFRESH_TOKEN);
+        prefs.remove(KEY_CLOUD_EMAIL);
     }
 }

@@ -89,3 +89,21 @@ drop policy if exists "Authenticated delete own status_reports" on public.status
 create policy "Authenticated delete own status_reports"
     on public.status_reports for delete
     using (auth.uid() = auth_user_id);
+
+-- 4. OPTIONAL STRICT-AUTH PRODUCTION LOCKDOWN (uncomment and run when retiring demo/offline writes):
+-- drop policy if exists "Desktop insert venues" on public.venues;
+-- create policy "Authenticated insert venues" on public.venues for insert with check (auth.role() = 'authenticated');
+-- drop policy if exists "Desktop update venues" on public.venues;
+-- create policy "Authenticated update venues" on public.venues for update using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+-- drop policy if exists "Desktop insert restrooms" on public.restrooms;
+-- create policy "Authenticated insert restrooms" on public.restrooms for insert with check (auth.role() = 'authenticated');
+-- drop policy if exists "Desktop update restrooms" on public.restrooms;
+-- create policy "Authenticated update restrooms" on public.restrooms for update using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+-- drop policy if exists "Desktop insert reviews" on public.reviews;
+-- create policy "Authenticated insert reviews" on public.reviews for insert with check (auth.uid() = auth_user_id);
+-- drop policy if exists "Desktop insert status_reports" on public.status_reports;
+-- create policy "Authenticated insert status_reports" on public.status_reports for insert with check (auth.uid() = auth_user_id);
+-- drop policy if exists "Desktop insert user_favorites" on public.user_favorites;
+-- create policy "Authenticated insert user_favorites" on public.user_favorites for insert with check (auth.uid() = auth_user_id);
+-- drop policy if exists "Desktop delete user_favorites" on public.user_favorites;
+-- create policy "Authenticated delete user_favorites" on public.user_favorites for delete using (auth.uid() = auth_user_id);

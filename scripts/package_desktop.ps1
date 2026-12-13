@@ -59,15 +59,19 @@ if ($SkipTests) { $mvnArgs += "-DskipTests" }
 & $MavenCmd @mvnArgs
 if ($LASTEXITCODE -ne 0) { throw "Maven package failed (exit $LASTEXITCODE)." }
 
+# Read project version dynamically from pom.xml
+[xml]$PomXml = Get-Content (Join-Path $Root "pom.xml")
+$AppVersion = $PomXml.project.version.Trim()
+
 $InputDir = Join-Path $Root "target\jpackage-input"
-$MainJar = "may-bidet-ba-desktop-1.0.0.jar"
+$MainJar = "may-bidet-ba-desktop-$AppVersion.jar"
 Copy-Item (Join-Path $Root "target\$MainJar") (Join-Path $InputDir $MainJar) -Force
 
 # 3. Prepare dist-desktop output
 $DistDir = Join-Path $Root "dist-desktop"
 $AppName = "May Bidet Ba"
 $AppImageDir = Join-Path $DistDir $AppName
-$ZipPath = Join-Path $DistDir "MayBidetBa-Desktop-1.0.0-Windows-x64.zip"
+$ZipPath = Join-Path $DistDir "MayBidetBa-Desktop-$AppVersion-Windows-x64.zip"
 
 if (Test-Path $AppImageDir) { Remove-Item $AppImageDir -Recurse -Force }
 if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
@@ -80,7 +84,7 @@ $jpArgs = @(
     "--type", "app-image",
     "--dest", $DistDir,
     "--name", $AppName,
-    "--app-version", "1.0.0",
+    "--app-version", $AppVersion,
     "--vendor", "May Bidet Ba? PH",
     "--description", "May Bidet Ba? : Check Before You Sit Desktop",
     "--input", $InputDir,
@@ -142,7 +146,7 @@ Set-Content -Path (Join-Path $BundleAppDir ".env") -Value $BundleEnvContent -Enc
 
 # Write quick-start README inside the portable folder
 $ReadmeContent = @(
-    "May Bidet Ba? : Check Before You Sit Desktop (v1.0.0 - Windows x64)"
+    "May Bidet Ba? : Check Before You Sit Desktop (v$AppVersion - Windows x64)"
     "==================================================================="
     ""
     "How to run:"

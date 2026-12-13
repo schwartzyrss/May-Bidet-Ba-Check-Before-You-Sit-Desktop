@@ -47,6 +47,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Full 7-table two-way Supabase cloud sync & background auto-save service aligned with SCHEMA.md.
@@ -113,6 +114,8 @@ public class SupabaseSyncService {
 
     private volatile Consumer<String> syncStatusListener;
     private volatile String authAccessToken;
+    private volatile String authUserId;
+    private volatile Supplier<String> tokenRefresher;
 
     public SupabaseSyncService(VenueDao venueDao, RestroomDao restroomDao, ReviewDao reviewDao,
                                StatusReportDao statusReportDao, FavoriteDao favoriteDao,
@@ -140,6 +143,20 @@ public class SupabaseSyncService {
 
     public String getAuthAccessToken() {
         return authAccessToken;
+    }
+
+    /** Sets (or clears when null) the active Supabase Auth user UUID for ownership attribution on new writes. */
+    public void setAuthUserId(String authUserId) {
+        this.authUserId = (authUserId == null || authUserId.isBlank()) ? null : authUserId.trim();
+    }
+
+    public String getAuthUserId() {
+        return authUserId;
+    }
+
+    /** Optional supplier invoked before authenticated HTTP requests to refresh an expired JWT cleanly. */
+    public void setTokenRefresher(Supplier<String> tokenRefresher) {
+        this.tokenRefresher = tokenRefresher;
     }
 
     public static boolean isCloudSyncDisabled() {
@@ -1117,10 +1134,14 @@ public class SupabaseSyncService {
 
     private boolean tryUpsertReview(String baseUrl, String key, String restroomUuid, Review rev) {
         try {
+            Map<String, Object> body = buildReviewPayload(restroomUuid, rev);
+            if (authUserId != null && !authUserId.isBlank()) {
+                body.put("auth_user_id", authUserId);
+            }
             HttpResponse<String> resp = sendPostUpsert(
                     URI.create(baseUrl + "/rest/v1/reviews?on_conflict=review_key"),
                     key,
-                    toJson(List.of(buildReviewPayload(restroomUuid, rev)))
+                    toJson(List.of(body))
             );
             return is2xx(resp);
         } catch (Exception ignored) {
@@ -1130,10 +1151,14 @@ public class SupabaseSyncService {
 
     private boolean tryUpsertStatusReport(String baseUrl, String key, String restroomUuid, StatusReport sr) {
         try {
+            Map<String, Object> body = buildStatusReportPayload(restroomUuid, sr);
+            if (authUserId != null && !authUserId.isBlank()) {
+                body.put("auth_user_id", authUserId);
+            }
             HttpResponse<String> resp = sendPostUpsert(
                     URI.create(baseUrl + "/rest/v1/status_reports?on_conflict=report_key"),
                     key,
-                    toJson(List.of(buildStatusReportPayload(restroomUuid, sr)))
+                    toJson(List.of(body))
             );
             return is2xx(resp);
         } catch (Exception ignored) {
@@ -1146,6 +1171,9 @@ public class SupabaseSyncService {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("username", username);
             body.put("restroom_id", restroomUuid);
+            if (authUserId != null && !authUserId.isBlank()) {
+                body.put("auth_user_id", authUserId);
+            }
             HttpResponse<String> resp = sendPostUpsert(
                     URI.create(baseUrl + "/rest/v1/user_favorites?on_conflict=username,restroom_id"),
                     key,
@@ -1192,6 +1220,15 @@ public class SupabaseSyncService {
                 .header("Accept", "application/json")
                 .header("User-Agent", "maybidetba-desktop-client/1.0");
         String userJwt = this.authAccessToken;
+        if (this.tokenRefresher != null && userJwt != null && !userJwt.isBlank()) {
+            try {
+                String refreshed = this.tokenRefresher.get();
+                if (refreshed != null && !refreshed.isBlank()) {
+                    userJwt = refreshed;
+                }
+            } catch (Exception ignored) {
+            }
+        }
         if (userJwt != null && !userJwt.isBlank()) {
             builder.header("Authorization", "Bearer " + userJwt);
         } else if (!key.startsWith("sb_publishable_") && !key.startsWith("sb_secret_")
