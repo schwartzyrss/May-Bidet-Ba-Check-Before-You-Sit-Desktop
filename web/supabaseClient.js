@@ -779,13 +779,13 @@ export async function signInMember(identifier, password) {
   return session;
 }
 
-export async function registerMember(displayName, identifier, password, confirm) {
+export async function registerMember(displayName, identifier, password, confirm = undefined) {
   const name = (displayName || "").trim();
   const cleanId = (identifier || "").trim();
   if (!name) throw new Error("Display name is required.");
   if (!cleanId) throw new Error("Email or username is required.");
   if (!password || password.length < 6) throw new Error("Password must be at least 6 characters.");
-  if (password !== confirm) throw new Error("Passwords do not match.");
+  if (confirm !== undefined && password !== confirm) throw new Error("Passwords do not match.");
 
   if (isEmailIdentifier(cleanId) && isSupabaseConnected()) {
     const { url, pubKey } = getSupabaseConfig();
@@ -833,13 +833,87 @@ export async function registerMember(displayName, identifier, password, confirm)
     throw new Error("Enter a valid email (for cloud sync) or a 3–30 char username (letters, numbers, _, .).");
   }
   const list = getMemberRegistry();
-  if (list.some((m) => m.username === u)) throw new Error(`Username '${u}' is already taken.`);
+  if (list.some((m) => m.username === u)) throw new Error(`Username '${u}' is taken — try adding numbers.`);
   list.push({ username: u, displayName: name, password });
   localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(list));
 
   const session = { username: u, displayName: name, authProvider: "local" };
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
   return session;
+}
+
+export function isLocalUsernameTaken(username) {
+  const u = (username || "").trim().toLowerCase();
+  if (!u || isEmailIdentifier(u)) return false;
+  return getMemberRegistry().some((m) => m.username === u);
+}
+
+export async function sendMagicLink(email) {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!isEmailIdentifier(cleanEmail)) {
+    throw new Error("Enter a valid email address to receive a magic link.");
+  }
+  if (!isSupabaseConnected()) {
+    throw new Error("Cloud sync is offline right now. Use a local username or reconnect to send a magic link.");
+  }
+  const { url, pubKey } = getSupabaseConfig();
+  const redirectTo = typeof window !== "undefined" && window.location?.origin && window.location?.pathname
+    ? `${window.location.origin}${window.location.pathname}`
+    : undefined;
+  const resp = await fetch(`${url}/auth/v1/otp`, {
+    method: "POST",
+    headers: { apikey: pubKey, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      email: cleanEmail,
+      create_user: true,
+      ...(redirectTo ? { email_redirect_to: redirectTo } : {})
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(parseSupabaseAuthError(data, "Could not send magic link. Please try again."));
+  }
+  return { email: cleanEmail };
+}
+
+export async function consumeAuthCallbackFromUrl() {
+  if (typeof window === "undefined" || !window.location?.hash || !window.location.hash.includes("access_token=")) {
+    return null;
+  }
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  const expiresIn = Number(params.get("expires_in") || 3600);
+  if (!accessToken || !isSupabaseConnected()) return null;
+
+  try {
+    const { url, pubKey } = getSupabaseConfig();
+    const resp = await fetch(`${url}/auth/v1/user`, {
+      headers: buildHeaders(pubKey, false, accessToken)
+    });
+    if (!resp.ok) return null;
+    const user = await resp.json();
+    const meta = user.user_metadata || {};
+    const email = (user.email || "").toLowerCase();
+    const session = {
+      userId: user.id || null,
+      email,
+      username: meta.username || deriveUsernameFromEmail(email),
+      displayName: meta.display_name || (email ? email.split("@")[0] : "Member"),
+      accessToken,
+      refreshToken: refreshToken || null,
+      expiresAt: Math.floor(Date.now() / 1000) + expiresIn,
+      authProvider: "supabase"
+    };
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
+    if (window.history?.replaceState) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    await syncCloudFavorites(session.username);
+    return session;
+  } catch {
+    return null;
+  }
 }
 
 export async function syncCloudFavorites(username) {

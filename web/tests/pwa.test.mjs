@@ -69,9 +69,13 @@ test("offline member registration, sign-in, favorites, review, and flag work end
   memStorage.clear();
   assert.equal(client.isSupabaseConnected(), false);
 
-  const member = await client.registerMember("Alex Rivera", "alex_r", "secret123", "secret123");
+  const member = await client.registerMember("Alex Rivera", "alex_r", "secret123");
   assert.equal(member.username, "alex_r");
   assert.equal(member.authProvider, "local");
+  assert.equal(client.isLocalUsernameTaken("alex_r"), true);
+  assert.equal(client.isLocalUsernameTaken("alex_r99"), false);
+  assert.equal(client.isLocalUsernameTaken("alex@example.com"), false);
+  await assert.rejects(() => client.sendMagicLink("not-an-email"), /valid email/);
 
   await client.signOutMember();
   assert.equal(client.getActiveMember(), null);

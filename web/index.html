@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0F172A" />
+  <meta name="theme-color" id="metaThemeColor" content="#FFFFFF" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="May Bidet Ba?" />
   <title>May Bidet Ba? — Emergency Finder Mobile</title>
   <link rel="manifest" href="./manifest.json" />
@@ -16,30 +16,53 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Sticky Navy Header -->
+  <!-- Responsive Theme-Cohesive Sticky Header -->
   <header class="app-header">
-    <div class="brand-wrap">
-      <div class="brand-badge" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="#2DD4BF">
-          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
-        </svg>
-      </div>
-      <div>
-        <h1 class="brand-title">May Bidet Ba?</h1>
-        <div class="brand-sub">
-          <span id="syncDot" class="sync-dot offline"></span>
-          <span id="syncModeText">Loading...</span>
+    <div class="header-inner">
+      <div class="brand-wrap" id="brandHomeBtn" role="button" tabindex="0" aria-label="Go to Emergency Finder">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#FFFFFF">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1 class="brand-title">May Bidet Ba?</h1>
+          <div id="brandSubtitle" class="brand-sub">Community-verified CRs</div>
         </div>
       </div>
-    </div>
 
-    <div class="header-actions">
-      <button id="btnTheme" class="btn-header-pill" type="button" aria-label="Toggle theme">
-        <span id="themeLabel">Dark</span>
-      </button>
-      <button id="btnHeaderAuth" class="btn-header-pill btn-header-accent" type="button">
-        Sign In
-      </button>
+      <!-- Desktop Top Navigation (>= 768px) -->
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <button class="nav-tab desktop-nav-tab active" data-nav="viewFinder" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+          </svg>
+          <span>Finder</span>
+        </button>
+        <button class="nav-tab desktop-nav-tab" data-nav="viewAdd" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/>
+            <path d="M12 7v6M9 10h6"/>
+          </svg>
+          <span>Add CR</span>
+        </button>
+        <button class="nav-tab desktop-nav-tab" data-nav="viewAccount" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 20a8 8 0 0 1 16 0"/>
+          </svg>
+          <span class="nav-account-label">Account</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="btnTheme" class="btn-theme-icon" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <span id="themeIconSlot" aria-hidden="true"></span>
+        </button>
+        <button id="btnHeaderAuth" class="btn-header-pill btn-header-accent" type="button">
+          Sign In
+        </button>
+      </div>
     </div>
   </header>
 
@@ -271,91 +294,87 @@
 
     <!-- ==================== VIEW 4: MEMBER ACCOUNT & CLOUD SYNC ==================== -->
     <section id="viewAccount" class="view-panel">
-      <!-- Signed-In Member Card -->
-      <div id="memberSignedInCard" class="clay-card hidden" style="display:flex; flex-direction:column; gap:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <h2 id="memberNameHeading" class="venue-title">Juan Dela Cruz</h2>
-            <p id="memberUserSub" class="venue-sub">@contributor · Member Account</p>
-          </div>
-          <span class="pill pill-mint">Member</span>
-        </div>
-        <button id="btnSignOut" class="btn btn-secondary btn-full" type="button">Sign Out (Return to Guest Mode)</button>
-      </div>
-
-      <!-- Optional Member Sign In / Create Account Card -->
-      <div id="memberAuthCard" class="clay-card" style="display:flex; flex-direction:column; gap:12px;">
-        <div>
-          <h2 id="authTitle" class="venue-title">Member Sign In</h2>
-          <p class="venue-sub">Optional free Member account — no login needed just to search bidets.</p>
-        </div>
-
-        <div class="segment-bar">
-          <button id="segSignIn" class="segment-btn active" type="button">Sign In</button>
-          <button id="segRegister" class="segment-btn" type="button">Create Account</button>
-        </div>
-
-        <div id="authError" class="flag-item hidden"></div>
-
-        <!-- Sign In Form -->
-        <form id="loginForm" style="display:flex; flex-direction:column; gap:10px;">
-          <div class="field-group">
-            <label class="field-label" for="loginUser">Email (Cloud Sync) or Username</label>
-            <input id="loginUser" class="clay-input" placeholder="you@email.com or contributor" value="contributor" required />
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="loginPass">Password</label>
-            <div class="password-wrap">
-              <input id="loginPass" type="password" placeholder="Enter password (demo: contrib123)" required />
-              <button class="eye-btn" type="button" data-eye-target="loginPass" aria-label="Show password"></button>
+      <div class="account-shell">
+        <!-- Signed-In Member Card -->
+        <div id="memberSignedInCard" class="auth-surface hidden">
+          <div class="member-profile-head">
+            <div id="memberAvatarBadge" class="member-avatar" aria-hidden="true">MB</div>
+            <div class="member-profile-meta">
+              <div class="member-name-row">
+                <h2 id="memberNameHeading" class="auth-heading" style="margin:0;">Juan Dela Cruz</h2>
+                <span id="memberProviderPill" class="pill pill-mint">Member</span>
+              </div>
+              <p id="memberUserSub" class="venue-sub" style="margin:3px 0 0 0;">@contributor · Member Account</p>
             </div>
           </div>
-          <button class="btn btn-primary btn-full" type="submit">Sign In</button>
-        </form>
 
-        <!-- Register Form -->
-        <form id="registerForm" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
-          <div class="field-group">
-            <label class="field-label" for="regName">Display Name</label>
-            <input id="regName" class="clay-input" placeholder="e.g., Alex Rivera" required />
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="regUser">Email (Cloud Account) or Username</label>
-            <input id="regUser" class="clay-input" placeholder="you@email.com (syncs across Desktop &amp; Mobile)" required />
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="regPass">Password</label>
-            <div class="password-wrap">
-              <input id="regPass" type="password" placeholder="Min 6 characters" required />
-              <button class="eye-btn" type="button" data-eye-target="regPass" aria-label="Show password"></button>
+          <div class="member-stats-row">
+            <div class="member-stat-box">
+              <span class="member-stat-label">Saved Favorites</span>
+              <strong id="memberFavCount" class="member-stat-val">0</strong>
+            </div>
+            <div class="member-stat-box">
+              <span class="member-stat-label">Sync Status</span>
+              <strong id="memberSyncState" class="member-stat-val">Cloud Ready</strong>
             </div>
           </div>
-          <div class="field-group">
-            <label class="field-label" for="regConfirm">Confirm Password</label>
-            <div class="password-wrap">
-              <input id="regConfirm" type="password" placeholder="Repeat password" required />
-              <button class="eye-btn" type="button" data-eye-target="regConfirm" aria-label="Show password"></button>
-            </div>
-          </div>
-          <button class="btn btn-primary btn-full" type="submit">Create Member Account</button>
-        </form>
+
+          <button id="btnSignOut" class="btn btn-secondary btn-full btn-tactile" type="button">
+            Sign Out (Browse as Guest)
+          </button>
+        </div>
+
+        <!-- Reusable Member Sign In / Create Account Card -->
+        <div id="memberAuthCard" class="auth-surface">
+          <div id="memberAuthMount"></div>
+        </div>
       </div>
     </section>
   </main>
 
-  <!-- Thumb-Friendly Bottom Navigation Bar -->
+  <!-- Reusable Mobile Slide-Up Auth Bottom Sheet -->
+  <div id="authSheetOverlay" class="sheet-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="authSheetContextTitle">
+    <div id="authBottomSheet" class="auth-sheet">
+      <div class="sheet-handle-bar" aria-hidden="true"></div>
+      <div class="sheet-top-row">
+        <span id="authSheetContextTitle" class="sheet-context-label">Sign in to continue</span>
+        <button id="btnCloseAuthSheet" class="sheet-close-btn" type="button" aria-label="Close sign in sheet">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="authSheetMount"></div>
+    </div>
+  </div>
+
+  <!-- Native-Feel Mobile Bottom Navigation Bar (< 768px) -->
   <nav class="bottom-nav" aria-label="Primary navigation">
     <button class="nav-tab active" data-nav="viewFinder" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+      <span class="nav-pill-bg" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+        </svg>
+      </span>
       <span>Finder</span>
     </button>
     <button class="nav-tab" data-nav="viewAdd" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 11h4v-2h-4V7h-2v4H7v2h4v4h2v-4z"/></svg>
+      <span class="nav-pill-bg" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/>
+          <path d="M12 7v6M9 10h6"/>
+        </svg>
+      </span>
       <span>Add CR</span>
     </button>
     <button class="nav-tab" data-nav="viewAccount" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.33 0-8 2.17-8 4.5V21h16v-2.5c0-2.33-3.67-4.5-8-4.5z"/></svg>
-      <span id="navAccountLabel">Account</span>
+      <span class="nav-pill-bg" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 20a8 8 0 0 1 16 0"/>
+        </svg>
+      </span>
+      <span id="navAccountLabel" class="nav-account-label">Account</span>
     </button>
   </nav>
 
