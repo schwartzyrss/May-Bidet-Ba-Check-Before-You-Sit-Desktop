@@ -9,7 +9,7 @@ Installable mobile web app (Android & iOS) sharing the same Supabase PostgreSQL 
 - **Swiss/Linear Flat Design & Theme Toggle:** Crisp high-contrast Light and Dark themes optimized for mobile legibility.
 - **Safari & iOS PWA Optimizations:** Dedicated `apple-touch-icon.png` (180×180), safe-area header padding (`viewport-fit=cover`), and anti-zoom form inputs.
 - **Mobile-First Conveniences:** Thumb-friendly bottom navigation (`Finder`, `Add CR`, `Account`), **GPS "Near Me"** distance sorting, one-tap **Google Maps Directions**, and native **Share** (Messenger/Viber/Clipboard).
-- **Optional Member Account:** Sign In or Create Account (with password visibility eye toggles) to add restrooms (with validated PHP 0–9999.99 entry fees), submit weighted reviews, confirm `Still Working ✓`, flag live issues, and save `★ Favorites`.
+- **Optional Unified Member Account (Supabase Auth):** Sign In or Create Account with an **email address** to sync your Member account and `★ Favorites` across Desktop & Mobile PWA via Supabase Auth (with automatic token refresh and offline local fallback), or use quick demo login to add restrooms (validated PHP 0–9999.99 entry fees), submit weighted reviews, confirm `Still Working ✓`, and flag live issues.
 - **Automatic Live Sync with Desktop App:** Pre-configured via [`web/config.js`](config.js) using **ONLY** `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) to read & write directly to Supabase (`https://rhcglsyxklgsddbjecrk.supabase.co`). Falls back gracefully offline using the Service Worker (`sw.js`) and local cache.
 
 ## Run Locally (Test on Your PC or Phone)

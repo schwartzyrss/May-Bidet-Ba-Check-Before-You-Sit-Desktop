@@ -193,14 +193,18 @@ export function isSupabaseConnected() {
   return Boolean(url && pubKey && !pubKey.startsWith("sb_secret_"));
 }
 
-function buildHeaders(pubKey, upsert = false) {
+function buildHeaders(pubKey, upsert = false, accessTokenOverride = null) {
   const key = pubKey.trim();
   const headers = {
     apikey: key,
     Accept: "application/json",
     "Content-Type": "application/json"
   };
-  if (!key.startsWith("sb_publishable_") && key.split(".").length === 3) {
+  const session = getActiveMember();
+  const token = accessTokenOverride || session?.accessToken || null;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  } else if (!key.startsWith("sb_publishable_") && key.split(".").length === 3) {
     headers.Authorization = `Bearer ${key}`;
   }
   if (upsert) {
@@ -618,7 +622,25 @@ export async function flagIssueEntry(restroom, issueType, details, member) {
   if (!resp.ok) throw new Error(`Flag failed (HTTP ${resp.status})`);
 }
 
-// ---------- Local 2-User Member Account Store (Matches Desktop Demo Member) ----------
+// ---------- Unified Member Accounts (Supabase Auth + Local Offline Fallback) ----------
+
+function isEmailIdentifier(value) {
+  const t = (value || "").trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t);
+}
+
+function deriveUsernameFromEmail(email) {
+  const local = (email || "").split("@")[0].toLowerCase().replace(/[^a-z0-9_.-]/g, "_");
+  const padded = local.length < 3 ? `${local}_user` : local;
+  return padded.slice(0, 30);
+}
+
+function parseSupabaseAuthError(payload, fallback) {
+  if (payload && typeof payload === "object") {
+    return payload.msg || payload.error_description || payload.message || payload.error || fallback;
+  }
+  return fallback;
+}
 
 export function getActiveMember() {
   const raw = localStorage.getItem(STORAGE_KEYS.SESSION);
@@ -626,8 +648,52 @@ export function getActiveMember() {
   try { return JSON.parse(raw); } catch { return null; }
 }
 
-export function signOutMember() {
+export async function refreshCloudSessionIfNeeded() {
+  const session = getActiveMember();
+  if (!session || session.authProvider !== "supabase" || !session.refreshToken || !isSupabaseConnected()) {
+    return session;
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (session.expiresAt && nowSec < session.expiresAt - 60) {
+    return session;
+  }
+  try {
+    const { url, pubKey } = getSupabaseConfig();
+    const resp = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: { apikey: pubKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ refresh_token: session.refreshToken })
+    });
+    if (!resp.ok) return session;
+    const data = await resp.json();
+    const updated = {
+      ...session,
+      accessToken: data.access_token || session.accessToken,
+      refreshToken: data.refresh_token || session.refreshToken,
+      expiresAt: data.expires_at || (data.expires_in ? nowSec + Number(data.expires_in) : session.expiresAt)
+    };
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(updated));
+    return updated;
+  } catch {
+    return session;
+  }
+}
+
+export async function signOutMember() {
+  const session = getActiveMember();
   localStorage.removeItem(STORAGE_KEYS.SESSION);
+  if (session?.authProvider === "supabase" && session?.accessToken && isSupabaseConnected()) {
+    try {
+      const { url, pubKey } = getSupabaseConfig();
+      await fetch(`${url}/auth/v1/logout`, {
+        method: "POST",
+        headers: buildHeaders(pubKey, false, session.accessToken),
+        body: "{}"
+      });
+    } catch {
+      // Best-effort remote revoke
+    }
+  }
 }
 
 function getMemberRegistry() {
@@ -640,31 +706,131 @@ function getMemberRegistry() {
   try { return JSON.parse(raw); } catch { return base; }
 }
 
-export function signInMember(username, password) {
-  const u = (username || "").trim().toLowerCase();
+export async function signInMember(identifier, password) {
+  const cleanId = (identifier || "").trim();
+  if (!cleanId || !password) throw new Error("Email or username and password are required.");
+
+  if (isEmailIdentifier(cleanId) && isSupabaseConnected()) {
+    const { url, pubKey } = getSupabaseConfig();
+    const email = cleanId.toLowerCase();
+    const resp = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { apikey: pubKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(parseSupabaseAuthError(data, "Invalid email or password."));
+    }
+    const user = data.user || {};
+    const meta = user.user_metadata || {};
+    const nowSec = Math.floor(Date.now() / 1000);
+    const session = {
+      userId: user.id || null,
+      email: user.email || email,
+      username: meta.username || deriveUsernameFromEmail(user.email || email),
+      displayName: meta.display_name || (user.email || email).split("@")[0],
+      accessToken: data.access_token || null,
+      refreshToken: data.refresh_token || null,
+      expiresAt: data.expires_at || (data.expires_in ? nowSec + Number(data.expires_in) : 0),
+      authProvider: "supabase"
+    };
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
+    await syncCloudFavorites(session.username);
+    return session;
+  }
+
+  const u = cleanId.toLowerCase();
   const found = getMemberRegistry().find((m) => m.username === u && m.password === password);
-  if (!found) throw new Error("Invalid username or password.");
-  const session = { username: found.username, displayName: found.displayName };
+  if (!found) throw new Error("Invalid email/username or password.");
+  const session = { username: found.username, displayName: found.displayName, authProvider: "local" };
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
+  await syncCloudFavorites(session.username);
   return session;
 }
 
-export function registerMember(displayName, username, password, confirm) {
+export async function registerMember(displayName, identifier, password, confirm) {
   const name = (displayName || "").trim();
-  const u = (username || "").trim().toLowerCase();
+  const cleanId = (identifier || "").trim();
   if (!name) throw new Error("Display name is required.");
-  if (!/^[a-z0-9_.-]{3,30}$/.test(u)) throw new Error("Username must be 3–30 chars (letters, numbers, _, .).");
+  if (!cleanId) throw new Error("Email or username is required.");
   if (!password || password.length < 6) throw new Error("Password must be at least 6 characters.");
   if (password !== confirm) throw new Error("Passwords do not match.");
 
+  if (isEmailIdentifier(cleanId) && isSupabaseConnected()) {
+    const { url, pubKey } = getSupabaseConfig();
+    const email = cleanId.toLowerCase();
+    const username = deriveUsernameFromEmail(email);
+    const resp = await fetch(`${url}/auth/v1/signup`, {
+      method: "POST",
+      headers: { apikey: pubKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        email,
+        password,
+        data: { display_name: name, username }
+      })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(parseSupabaseAuthError(data, "Could not create cloud account."));
+    }
+    if (!data.access_token) {
+      return {
+        emailConfirmationRequired: true,
+        email,
+        username,
+        displayName: name
+      };
+    }
+    const user = data.user || {};
+    const nowSec = Math.floor(Date.now() / 1000);
+    const session = {
+      userId: user.id || null,
+      email: user.email || email,
+      username,
+      displayName: name,
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token || null,
+      expiresAt: data.expires_at || (data.expires_in ? nowSec + Number(data.expires_in) : 0),
+      authProvider: "supabase"
+    };
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
+    return session;
+  }
+
+  const u = cleanId.toLowerCase();
+  if (!/^[a-z0-9_.-]{3,30}$/.test(u)) {
+    throw new Error("Enter a valid email (for cloud sync) or a 3–30 char username (letters, numbers, _, .).");
+  }
   const list = getMemberRegistry();
   if (list.some((m) => m.username === u)) throw new Error(`Username '${u}' is already taken.`);
   list.push({ username: u, displayName: name, password });
   localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(list));
 
-  const session = { username: u, displayName: name };
+  const session = { username: u, displayName: name, authProvider: "local" };
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
   return session;
+}
+
+export async function syncCloudFavorites(username) {
+  if (!username || !isSupabaseConnected()) return getFavorites(username);
+  try {
+    const { url, pubKey } = getSupabaseConfig();
+    const resp = await fetch(
+      `${url}/rest/v1/user_favorites?select=restroom_id&username=eq.${encodeURIComponent(username)}&limit=200`,
+      { headers: buildHeaders(pubKey, false) }
+    );
+    if (!resp.ok) return getFavorites(username);
+    const rows = await resp.json();
+    const raw = localStorage.getItem(STORAGE_KEYS.FAVORITES);
+    const map = raw ? JSON.parse(raw) : {};
+    const merged = new Set([...(map[username] || []), ...rows.map((r) => r.restroom_id).filter(Boolean)]);
+    map[username] = Array.from(merged);
+    localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(map));
+    return merged;
+  } catch {
+    return getFavorites(username);
+  }
 }
 
 export function getFavorites(username) {

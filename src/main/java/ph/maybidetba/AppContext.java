@@ -18,6 +18,7 @@ import ph.maybidetba.service.DemoSeedService;
 import ph.maybidetba.service.ModerationService;
 import ph.maybidetba.service.PdfGuideService;
 import ph.maybidetba.service.RestroomService;
+import ph.maybidetba.service.SupabaseAuthService;
 import ph.maybidetba.service.SupabaseSyncService;
 
 public class AppContext {
@@ -41,6 +42,7 @@ public class AppContext {
     private final PdfGuideService pdfGuideService;
     private final DataManagerService dataManagerService;
     private final DemoSeedService demoSeedService;
+    private final SupabaseAuthService supabaseAuthService;
     private final SupabaseSyncService supabaseSyncService;
 
     public AppContext(DatabaseManager databaseManager) {
@@ -63,9 +65,12 @@ public class AppContext {
         this.pdfGuideService = new PdfGuideService();
         this.dataManagerService = new DataManagerService(databaseManager);
         this.demoSeedService = new DemoSeedService(restroomService, moderationService, restroomDao, userDao);
+        this.supabaseAuthService = new SupabaseAuthService(appPreferences);
         this.supabaseSyncService = new SupabaseSyncService(
                 venueDao, restroomDao, reviewDao, statusReportDao, favoriteDao,
                 sourcePostDao, userDao, auditLogDao, appPreferences);
+        this.authService.setSupabaseAuthService(this.supabaseAuthService);
+        this.authService.setSupabaseSyncService(this.supabaseSyncService);
         this.restroomService.setSupabaseSyncService(this.supabaseSyncService);
         this.moderationService.setSupabaseSyncService(this.supabaseSyncService);
     }
@@ -88,5 +93,6 @@ public class AppContext {
     public PdfGuideService getPdfGuideService() { return pdfGuideService; }
     public DataManagerService getDataManagerService() { return dataManagerService; }
     public DemoSeedService getDemoSeedService() { return demoSeedService; }
+    public SupabaseAuthService getSupabaseAuthService() { return supabaseAuthService; }
     public SupabaseSyncService getSupabaseSyncService() { return supabaseSyncService; }
 }

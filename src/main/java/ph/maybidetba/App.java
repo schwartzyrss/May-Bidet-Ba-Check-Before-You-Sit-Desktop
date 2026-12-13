@@ -82,6 +82,13 @@ public class App extends Application {
 
     private void signOutToGuest() {
         try {
+            String token = context.getSessionContext().getCloudAccessToken();
+            context.getSessionContext().clearCloudSession();
+            if (token != null && !token.isBlank()) {
+                java.util.concurrent.CompletableFuture.runAsync(() -> context.getAuthService().signOutCloudSession(token));
+            } else {
+                context.getSupabaseSyncService().setAuthAccessToken(null);
+            }
             User guest = context.getAuthService().continueAsGuest();
             openMainShellForUser(guest);
         } catch (Exception e) {

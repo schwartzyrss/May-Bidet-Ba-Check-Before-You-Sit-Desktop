@@ -109,7 +109,10 @@ public class SupabaseSyncService {
         return t;
     });
 
+    private static final int BATCH_SIZE = 100;
+
     private volatile Consumer<String> syncStatusListener;
+    private volatile String authAccessToken;
 
     public SupabaseSyncService(VenueDao venueDao, RestroomDao restroomDao, ReviewDao reviewDao,
                                StatusReportDao statusReportDao, FavoriteDao favoriteDao,
@@ -128,6 +131,15 @@ public class SupabaseSyncService {
 
     public void setSyncStatusListener(Consumer<String> listener) {
         this.syncStatusListener = listener;
+    }
+
+    /** Sets (or clears when null) the active Supabase Auth JWT access token for authenticated PostgREST requests. */
+    public void setAuthAccessToken(String accessToken) {
+        this.authAccessToken = (accessToken == null || accessToken.isBlank()) ? null : accessToken.trim();
+    }
+
+    public String getAuthAccessToken() {
+        return authAccessToken;
     }
 
     public static boolean isCloudSyncDisabled() {
@@ -168,79 +180,77 @@ public class SupabaseSyncService {
         }
     }
 
-    /** Full 7-table two-way sync aligned with SCHEMA.md. */
+    /** Full 7-table two-way sync aligned with SCHEMA.md using deterministic UUID matching and batched upserts. */
     public FullSyncResult fullSync(String supabaseUrl, String publishableKey, User actor)
             throws IOException, InterruptedException, SQLException {
         validateReadOnlyCredentials(supabaseUrl, publishableKey);
         String baseUrl = supabaseUrl.trim().replaceAll("/+$", "");
         String key = publishableKey.trim();
 
-        // 1. Pull venues + restrooms (with all 002 desktop metadata columns if available)
+        // 1. Pull venues + restrooms (captures & persists Supabase cloud_id UUIDs into local SQLite)
         SyncResult pullRes = syncFromSupabase(baseUrl, key, actor);
 
-        // 2. Pull source_posts, reviews, status_reports, and user_favorites into local SQLite
+        // 2. Pull source_posts, reviews, status_reports, and user_favorites (matched deterministically by cloud_id UUID)
         int pulledSourcePosts = pullSourcePostsIfAvailable(baseUrl, key);
         int pulledReviews = pullReviewsIfAvailable(baseUrl, key);
         int pulledReports = pullStatusReportsIfAvailable(baseUrl, key);
         int pulledFavorites = pullFavoritesIfAvailable(baseUrl, key);
 
-        // 3. Push all local venues -> map local venueId to Supabase UUID
+        // 3. Batch-upsert all local venues -> persist local venueId -> Supabase UUID mapping
         List<Venue> allVenues = venueDao.findAll();
-        Map<Long, String> venueUuidByLocalId = new HashMap<>();
-        int pushedVenues = 0;
-        for (Venue v : allVenues) {
-            String uuid = upsertVenue(baseUrl, key, v);
-            if (uuid != null) {
-                venueUuidByLocalId.put(v.id(), uuid);
-                pushedVenues++;
-            }
-        }
+        Map<Long, String> venueUuidByLocalId = batchUpsertVenues(baseUrl, key, allVenues);
+        venueDao.batchUpdateCloudIds(venueUuidByLocalId);
+        int pushedVenues = venueUuidByLocalId.size();
 
-        // 4. Push all local restrooms (with all 002 desktop metadata columns) -> map local restroomId to UUID
+        // 4. Batch-upsert all local restrooms -> persist local restroomId -> Supabase UUID mapping
         List<Restroom> allRestrooms = restroomDao.findAllWithVenue();
-        Map<Long, String> restroomUuidByLocalId = new HashMap<>();
-        int pushedRestrooms = 0;
-        for (Restroom r : allRestrooms) {
-            String vUuid = venueUuidByLocalId.get(r.venueId());
-            if (vUuid == null) continue;
-            String rUuid = upsertRestroom(baseUrl, key, r, vUuid);
-            if (rUuid != null) {
-                restroomUuidByLocalId.put(r.id(), rUuid);
-                pushedRestrooms++;
-            }
-        }
+        Map<Long, String> restroomUuidByLocalId = batchUpsertRestrooms(baseUrl, key, allRestrooms, venueUuidByLocalId);
+        restroomDao.batchUpdateCloudIds(restroomUuidByLocalId);
+        int pushedRestrooms = restroomUuidByLocalId.size();
 
-        // 5. Push reviews, status_reports, user_favorites, and recent audit_logs
-        int pushedReviews = 0;
-        int pushedReports = 0;
+        // 5. Batch-upsert reviews, status_reports, user_favorites, and recent audit_logs
+        Map<String, Map<String, Object>> reviewPayloads = new LinkedHashMap<>();
+        Map<String, Map<String, Object>> reportPayloads = new LinkedHashMap<>();
         for (Restroom r : allRestrooms) {
             String rUuid = restroomUuidByLocalId.get(r.id());
             if (rUuid == null) continue;
             for (Review rev : reviewDao.findByRestroomId(r.id())) {
-                if (tryUpsertReview(baseUrl, key, rUuid, rev)) pushedReviews++;
+                Map<String, Object> body = buildReviewPayload(rUuid, rev);
+                reviewPayloads.put((String) body.get("review_key"), body);
             }
             for (StatusReport sr : statusReportDao.findByRestroomId(r.id())) {
-                if (tryUpsertStatusReport(baseUrl, key, rUuid, sr)) pushedReports++;
+                Map<String, Object> body = buildStatusReportPayload(rUuid, sr);
+                reportPayloads.put((String) body.get("report_key"), body);
             }
         }
+        int pushedReviews = batchUpsertRows(baseUrl + "/rest/v1/reviews?on_conflict=review_key", key,
+                new ArrayList<>(reviewPayloads.values()));
+        int pushedReports = batchUpsertRows(baseUrl + "/rest/v1/status_reports?on_conflict=report_key", key,
+                new ArrayList<>(reportPayloads.values()));
 
-        int pushedFavorites = 0;
+        Map<String, Map<String, Object>> favPayloads = new LinkedHashMap<>();
         for (User u : userDao.findAll()) {
             Set<Long> favIds = favoriteDao.findFavoriteRestroomIds(u.id());
             for (Long rid : favIds) {
                 String rUuid = restroomUuidByLocalId.get(rid);
-                if (rUuid != null && tryUpsertFavorite(baseUrl, key, u.username(), rUuid)) {
-                    pushedFavorites++;
+                if (rUuid != null) {
+                    Map<String, Object> body = new LinkedHashMap<>();
+                    body.put("username", u.username());
+                    body.put("restroom_id", rUuid);
+                    favPayloads.put(u.username() + "|" + rUuid, body);
                 }
             }
         }
+        int pushedFavorites = batchUpsertRows(baseUrl + "/rest/v1/user_favorites?on_conflict=username,restroom_id", key,
+                new ArrayList<>(favPayloads.values()));
 
-        int pushedAuditLogs = 0;
+        Map<String, Map<String, Object>> logPayloads = new LinkedHashMap<>();
         for (AuditLog log : auditLogDao.findRecent(100)) {
-            if (tryUpsertAuditLog(baseUrl, key, log)) {
-                pushedAuditLogs++;
-            }
+            Map<String, Object> body = buildAuditLogPayload(log);
+            logPayloads.put((String) body.get("log_key"), body);
         }
+        int pushedAuditLogs = batchUpsertRows(baseUrl + "/rest/v1/audit_logs?on_conflict=log_key", key,
+                new ArrayList<>(logPayloads.values()), true);
 
         AuditLog syncLog = new AuditLog(
                 0,
@@ -249,8 +259,8 @@ public class SupabaseSyncService {
                 "FULL_SYNC_SUPABASE",
                 "restrooms",
                 0L,
-                String.format("Full sync: pulled=%d restrooms/%d src, pushed=%d venues/%d restrooms/%d reviews/%d flags/%d logs",
-                        pullRes.restroomsImported(), pulledSourcePosts,
+                String.format("Batched UUID sync: pulled=%d restrooms/%d rev/%d flg/%d fav/%d src, pushed=%d venues/%d restrooms/%d reviews/%d flags/%d logs",
+                        pullRes.restroomsImported(), pulledReviews, pulledReports, pulledFavorites, pulledSourcePosts,
                         pushedVenues, pushedRestrooms, pushedReviews, pushedReports, pushedAuditLogs),
                 LocalDateTime.now()
         );
@@ -373,7 +383,7 @@ public class SupabaseSyncService {
                 "has_tissue,has_soap,has_hand_dryer,is_paid,fee_php,last_reported_at," +
                 "building_wing,floor_level,landmark_hint,bidet_type,has_working_lock," +
                 "has_aircon,is_pwd_accessible,verification_status,last_verified_at," +
-                "venues!inner(canonical_key,name,category,branch,city,province_or_region,address,latitude,longitude)";
+                "venues!inner(id,canonical_key,name,category,branch,city,province_or_region,address,latitude,longitude)";
         HttpResponse<String> response = sendGet(
                 URI.create(baseUrl + "/rest/v1/restrooms?select=" + URLEncoder.encode(extendedSelect, StandardCharsets.UTF_8) + "&limit=500"),
                 key
@@ -381,7 +391,7 @@ public class SupabaseSyncService {
         if (!is2xx(response)) {
             String coreSelect = "id,location_detail,gender_access,bidet_status,water_pressure," +
                     "has_tissue,has_soap,has_hand_dryer,is_paid,fee_php,last_reported_at," +
-                    "venues!inner(canonical_key,name,category,branch,city,province_or_region,address,latitude,longitude)";
+                    "venues!inner(id,canonical_key,name,category,branch,city,province_or_region,address,latitude,longitude)";
             response = sendGet(
                     URI.create(baseUrl + "/rest/v1/restrooms?select=" + URLEncoder.encode(coreSelect, StandardCharsets.UTF_8) + "&limit=500"),
                     key
@@ -405,6 +415,15 @@ public class SupabaseSyncService {
 
         List<Venue> existingVenues = new ArrayList<>(venueDao.findAll());
         List<Restroom> existingRestrooms = new ArrayList<>(restroomDao.findAllWithVenue());
+        Map<String, Long> venueLocalIdByCloudId = venueDao.findLocalIdsByCloudId();
+        Map<String, Long> restroomLocalIdByCloudId = restroomDao.findLocalIdsByCloudId();
+        Map<Long, Venue> venueById = new HashMap<>();
+        for (Venue v : existingVenues) venueById.put(v.id(), v);
+        Map<Long, Restroom> restroomById = new HashMap<>();
+        for (Restroom r : existingRestrooms) restroomById.put(r.id(), r);
+
+        Map<Long, String> venueCloudUpdates = new HashMap<>();
+        Map<Long, String> restroomCloudUpdates = new HashMap<>();
 
         int venuesCreated = 0;
         int restroomsImported = 0;
@@ -420,6 +439,8 @@ public class SupabaseSyncService {
             String vName = str(vMap.get("name"));
             if (vName == null || vName.isBlank()) continue;
 
+            String cloudVenueId = str(vMap.get("id"));
+            String cloudRestroomId = str(row.get("id"));
             String branch = str(vMap.get("branch"));
             String city = str(vMap.get("city"));
             String province = str(vMap.get("province_or_region"));
@@ -431,7 +452,13 @@ public class SupabaseSyncService {
             String effectiveCity = (city != null && !city.isBlank()) ? city : "Unspecified";
             String effectiveProvince = (province != null && !province.isBlank()) ? province : "Philippines";
 
-            Venue matchedVenue = findMatchingVenue(existingVenues, vName, effectiveCity);
+            Venue matchedVenue = null;
+            if (cloudVenueId != null && venueLocalIdByCloudId.containsKey(cloudVenueId)) {
+                matchedVenue = venueById.get(venueLocalIdByCloudId.get(cloudVenueId));
+            }
+            if (matchedVenue == null) {
+                matchedVenue = findMatchingVenue(existingVenues, vName, effectiveCity);
+            }
             if (matchedVenue == null) {
                 matchedVenue = venueDao.insert(new Venue(
                         0, vName,
@@ -440,7 +467,12 @@ public class SupabaseSyncService {
                         address != null ? address : "", lat, lon
                 ));
                 existingVenues.add(matchedVenue);
+                venueById.put(matchedVenue.id(), matchedVenue);
                 venuesCreated++;
+            }
+            if (cloudVenueId != null && !cloudVenueId.isBlank()) {
+                venueLocalIdByCloudId.put(cloudVenueId, matchedVenue.id());
+                venueCloudUpdates.put(matchedVenue.id(), cloudVenueId);
             }
 
             String locationDetail = str(row.get("location_detail"));
@@ -461,15 +493,29 @@ public class SupabaseSyncService {
             }
 
             long targetVenueId = matchedVenue.id();
-            String normLoc = NormalizationUtil.normalize(locationDetail);
-            String normLandmark = NormalizationUtil.normalize(landmarkHint);
-            boolean duplicate = existingRestrooms.stream().anyMatch(er ->
-                    er.venueId() == targetVenueId
+            Restroom matchedRestroom = null;
+            if (cloudRestroomId != null && restroomLocalIdByCloudId.containsKey(cloudRestroomId)) {
+                matchedRestroom = restroomById.get(restroomLocalIdByCloudId.get(cloudRestroomId));
+            }
+            if (matchedRestroom == null) {
+                String normLoc = NormalizationUtil.normalize(locationDetail);
+                String normLandmark = NormalizationUtil.normalize(landmarkHint);
+                for (Restroom er : existingRestrooms) {
+                    if (er.venueId() == targetVenueId
                             && (NormalizationUtil.normalize(er.landmarkHint()).equals(normLoc)
                             || NormalizationUtil.normalize(er.landmarkHint()).equals(normLandmark)
                             || NormalizationUtil.normalize(er.floorLevel() + " " + er.landmarkHint()).equals(normLoc)
-                            || NormalizationUtil.normalize(buildLocationDetail(er)).equals(normLoc)));
-            if (duplicate) {
+                            || NormalizationUtil.normalize(buildLocationDetail(er)).equals(normLoc))) {
+                        matchedRestroom = er;
+                        break;
+                    }
+                }
+            }
+            if (matchedRestroom != null) {
+                if (cloudRestroomId != null && !cloudRestroomId.isBlank()) {
+                    restroomLocalIdByCloudId.put(cloudRestroomId, matchedRestroom.id());
+                    restroomCloudUpdates.put(matchedRestroom.id(), cloudRestroomId);
+                }
                 skippedDuplicates++;
                 continue;
             }
@@ -515,8 +561,16 @@ public class SupabaseSyncService {
                     0.0, 0.0, 0.0, 0.0, 0, "Unrated", 0
             ));
             existingRestrooms.add(inserted);
+            restroomById.put(inserted.id(), inserted);
+            if (cloudRestroomId != null && !cloudRestroomId.isBlank()) {
+                restroomLocalIdByCloudId.put(cloudRestroomId, inserted.id());
+                restroomCloudUpdates.put(inserted.id(), cloudRestroomId);
+            }
             restroomsImported++;
         }
+
+        venueDao.batchUpdateCloudIds(venueCloudUpdates);
+        restroomDao.batchUpdateCloudIds(restroomCloudUpdates);
 
         auditLogDao.insert(new AuditLog(
                 0,
@@ -539,6 +593,7 @@ public class SupabaseSyncService {
         if (!(parsed instanceof List<?> rows)) return 0;
 
         List<Restroom> localRestrooms = restroomDao.findAllWithVenue();
+        Map<String, Long> restroomIdByCloudId = restroomDao.findLocalIdsByCloudId();
         int count = 0;
         for (Object item : rows) {
             if (!(item instanceof Map<?, ?> raw)) continue;
@@ -548,7 +603,11 @@ public class SupabaseSyncService {
             if (postHash == null || postHash.isBlank() || rawText == null || rawText.isBlank()) continue;
 
             Long localRestroomId = null;
-            if (m.get("restrooms") instanceof Map<?, ?> rRaw) {
+            String cloudRestroomId = str(m.get("restroom_id"));
+            if (cloudRestroomId != null) {
+                localRestroomId = restroomIdByCloudId.get(cloudRestroomId);
+            }
+            if (localRestroomId == null && m.get("restrooms") instanceof Map<?, ?> rRaw) {
                 Map<String, Object> rMap = (Map<String, Object>) rRaw;
                 if (rMap.get("venues") instanceof Map<?, ?> vRaw) {
                     Map<String, Object> vMap = (Map<String, Object>) vRaw;
@@ -578,7 +637,7 @@ public class SupabaseSyncService {
     private int pullSourcePostsIfAvailable(String baseUrl, String key) {
         try {
             String sel = URLEncoder.encode(
-                    "post_hash,source_url,post_date,raw_text,extraction_confidence,needs_manual_review," +
+                    "restroom_id,post_hash,source_url,post_date,raw_text,extraction_confidence,needs_manual_review," +
                             "restrooms(location_detail,venues(name))",
                     StandardCharsets.UTF_8);
             HttpResponse<String> resp = sendGet(URI.create(baseUrl + "/rest/v1/source_posts?select=" + sel + "&limit=500"), key);
@@ -593,7 +652,7 @@ public class SupabaseSyncService {
     private int pullReviewsIfAvailable(String baseUrl, String key) {
         try {
             String sel = URLEncoder.encode(
-                    "reviewer_name,water_pressure_rating,cleanliness_rating,poopability_rating," +
+                    "restroom_id,reviewer_name,water_pressure_rating,cleanliness_rating,poopability_rating," +
                             "crowd_level,field_notes,visited_date,restrooms!inner(location_detail,venues!inner(name,city))",
                     StandardCharsets.UTF_8);
             HttpResponse<String> resp = sendGet(URI.create(baseUrl + "/rest/v1/reviews?select=" + sel + "&limit=500"), key);
@@ -603,24 +662,20 @@ public class SupabaseSyncService {
             if (!(parsed instanceof List<?> rows)) return 0;
 
             List<Restroom> localRestrooms = restroomDao.findAllWithVenue();
+            Map<String, Long> restroomIdByCloudId = restroomDao.findLocalIdsByCloudId();
             int imported = 0;
             for (Object item : rows) {
                 if (!(item instanceof Map<?, ?> raw)) continue;
                 Map<String, Object> m = (Map<String, Object>) raw;
-                Map<String, Object> rMap = (Map<String, Object>) m.get("restrooms");
-                if (rMap == null) continue;
-                Map<String, Object> vMap = (Map<String, Object>) rMap.get("venues");
-                if (vMap == null) continue;
-
-                Restroom match = findLocalRestroom(localRestrooms, str(vMap.get("name")), str(rMap.get("location_detail")));
-                if (match == null) continue;
+                Long localRestroomId = resolveLocalRestroomId(m, restroomIdByCloudId, localRestrooms);
+                if (localRestroomId == null) continue;
 
                 String notes = str(m.get("field_notes"));
                 String visited = str(m.get("visited_date"));
                 String reviewer = str(m.get("reviewer_name"));
                 if (notes == null || notes.isBlank()) continue;
 
-                List<Review> existing = reviewDao.findByRestroomId(match.id());
+                List<Review> existing = reviewDao.findByRestroomId(localRestroomId);
                 boolean already = existing.stream().anyMatch(ex ->
                         ex.fieldNotes().equalsIgnoreCase(notes)
                                 && (visited == null || ex.visitedDate().equals(visited)));
@@ -632,7 +687,7 @@ public class SupabaseSyncService {
                     try { crowd = CrowdLevel.valueOf(crowdRaw.toUpperCase()); } catch (IllegalArgumentException ignored) {}
                 }
                 reviewDao.insert(new Review(
-                        0, match.id(), null,
+                        0, localRestroomId, null,
                         reviewer != null && !reviewer.isBlank() ? reviewer : "Community",
                         (int) num(m.get("water_pressure_rating"), 4),
                         Math.max(1, (int) num(m.get("cleanliness_rating"), 4)),
@@ -654,7 +709,7 @@ public class SupabaseSyncService {
     private int pullStatusReportsIfAvailable(String baseUrl, String key) {
         try {
             String sel = URLEncoder.encode(
-                    "reporter_name,issue_type,details,status,restrooms!inner(location_detail,venues!inner(name))",
+                    "restroom_id,reporter_name,issue_type,details,status,restrooms!inner(location_detail,venues!inner(name))",
                     StandardCharsets.UTF_8);
             HttpResponse<String> resp = sendGet(URI.create(baseUrl + "/rest/v1/status_reports?select=" + sel + "&limit=500"), key);
             if (!is2xx(resp)) return 0;
@@ -663,17 +718,13 @@ public class SupabaseSyncService {
             if (!(parsed instanceof List<?> rows)) return 0;
 
             List<Restroom> localRestrooms = restroomDao.findAllWithVenue();
+            Map<String, Long> restroomIdByCloudId = restroomDao.findLocalIdsByCloudId();
             int imported = 0;
             for (Object item : rows) {
                 if (!(item instanceof Map<?, ?> raw)) continue;
                 Map<String, Object> m = (Map<String, Object>) raw;
-                Map<String, Object> rMap = (Map<String, Object>) m.get("restrooms");
-                if (rMap == null) continue;
-                Map<String, Object> vMap = (Map<String, Object>) rMap.get("venues");
-                if (vMap == null) continue;
-
-                Restroom match = findLocalRestroom(localRestrooms, str(vMap.get("name")), str(rMap.get("location_detail")));
-                if (match == null) continue;
+                Long localRestroomId = resolveLocalRestroomId(m, restroomIdByCloudId, localRestrooms);
+                if (localRestroomId == null) continue;
 
                 String issueRaw = str(m.get("issue_type"));
                 if (issueRaw == null) continue;
@@ -691,7 +742,7 @@ public class SupabaseSyncService {
                     try { status = FlagStatus.valueOf(statusRaw.toUpperCase()); } catch (IllegalArgumentException ignored) {}
                 }
 
-                List<StatusReport> existing = statusReportDao.findByRestroomId(match.id());
+                List<StatusReport> existing = statusReportDao.findByRestroomId(localRestroomId);
                 String safeDet = details != null ? details : "";
                 boolean already = existing.stream().anyMatch(ex ->
                         ex.issueType() == issueType
@@ -699,7 +750,7 @@ public class SupabaseSyncService {
                 if (already) continue;
 
                 statusReportDao.insert(new StatusReport(
-                        0, match.id(), null,
+                        0, localRestroomId, null,
                         reporter != null && !reporter.isBlank() ? reporter : "Community",
                         issueType, details, status, null, LocalDateTime.now(), null, null
                 ));
@@ -715,7 +766,7 @@ public class SupabaseSyncService {
     private int pullFavoritesIfAvailable(String baseUrl, String key) {
         try {
             String sel = URLEncoder.encode(
-                    "username,restrooms!inner(location_detail,venues!inner(name))",
+                    "username,restroom_id,restrooms!inner(location_detail,venues!inner(name))",
                     StandardCharsets.UTF_8);
             HttpResponse<String> resp = sendGet(URI.create(baseUrl + "/rest/v1/user_favorites?select=" + sel + "&limit=500"), key);
             if (!is2xx(resp)) return 0;
@@ -724,25 +775,25 @@ public class SupabaseSyncService {
             if (!(parsed instanceof List<?> rows)) return 0;
 
             List<Restroom> localRestrooms = restroomDao.findAllWithVenue();
+            Map<String, Long> restroomIdByCloudId = restroomDao.findLocalIdsByCloudId();
             int imported = 0;
             for (Object item : rows) {
                 if (!(item instanceof Map<?, ?> raw)) continue;
                 Map<String, Object> m = (Map<String, Object>) raw;
                 String username = str(m.get("username"));
                 if (username == null || username.isBlank()) continue;
-                User localUser = userDao.findByUsername(username).orElse(null);
+                User localUser = userDao.findByUsername(username)
+                        .or(() -> {
+                            try { return userDao.findByEmail(username); } catch (SQLException e) { return java.util.Optional.empty(); }
+                        })
+                        .orElse(null);
                 if (localUser == null) continue;
 
-                Map<String, Object> rMap = (Map<String, Object>) m.get("restrooms");
-                if (rMap == null) continue;
-                Map<String, Object> vMap = (Map<String, Object>) rMap.get("venues");
-                if (vMap == null) continue;
+                Long localRestroomId = resolveLocalRestroomId(m, restroomIdByCloudId, localRestrooms);
+                if (localRestroomId == null) continue;
 
-                Restroom match = findLocalRestroom(localRestrooms, str(vMap.get("name")), str(rMap.get("location_detail")));
-                if (match == null) continue;
-
-                if (!favoriteDao.isFavorite(localUser.id(), match.id())) {
-                    favoriteDao.toggle(localUser.id(), match.id());
+                if (!favoriteDao.isFavorite(localUser.id(), localRestroomId)) {
+                    favoriteDao.toggle(localUser.id(), localRestroomId);
                     imported++;
                 }
             }
@@ -752,25 +803,228 @@ public class SupabaseSyncService {
         }
     }
 
-    // ==================== Push / Upsert Helpers ====================
-
-    private String ensureVenueUuid(String baseUrl, String key, long localVenueId)
-            throws SQLException, IOException, InterruptedException {
-        for (Venue v : venueDao.findAll()) {
-            if (v.id() == localVenueId) {
-                return upsertVenue(baseUrl, key, v);
+    @SuppressWarnings("unchecked")
+    private Long resolveLocalRestroomId(Map<String, Object> row,
+                                        Map<String, Long> restroomIdByCloudId,
+                                        List<Restroom> localRestrooms) {
+        String cloudRestroomId = str(row.get("restroom_id"));
+        if (cloudRestroomId != null && restroomIdByCloudId.containsKey(cloudRestroomId)) {
+            return restroomIdByCloudId.get(cloudRestroomId);
+        }
+        Object rObj = row.get("restrooms");
+        if (rObj instanceof Map<?, ?> rRaw) {
+            Map<String, Object> rMap = (Map<String, Object>) rRaw;
+            Object vObj = rMap.get("venues");
+            if (vObj instanceof Map<?, ?> vRaw) {
+                Map<String, Object> vMap = (Map<String, Object>) vRaw;
+                Restroom match = findLocalRestroom(localRestrooms, str(vMap.get("name")), str(rMap.get("location_detail")));
+                if (match != null) {
+                    return match.id();
+                }
             }
         }
         return null;
     }
 
+    // ==================== Push / Upsert Helpers ====================
+
+    @SuppressWarnings("unchecked")
+    private Map<Long, String> batchUpsertVenues(String baseUrl, String key, List<Venue> venues)
+            throws IOException, InterruptedException {
+        Map<Long, String> result = new HashMap<>();
+        if (venues == null || venues.isEmpty()) return result;
+
+        Map<String, List<Long>> localIdsByCanonical = new LinkedHashMap<>();
+        Map<String, Map<String, Object>> payloadsByCanonical = new LinkedHashMap<>();
+        for (Venue v : venues) {
+            Map<String, Object> payload = buildVenuePayload(v);
+            String ck = str(payload.get("canonical_key"));
+            if (ck == null || ck.isBlank()) continue;
+            payloadsByCanonical.putIfAbsent(ck, payload);
+            localIdsByCanonical.computeIfAbsent(ck, k -> new ArrayList<>()).add(v.id());
+        }
+
+        List<Map<String, Object>> payloads = new ArrayList<>(payloadsByCanonical.values());
+        URI endpoint = URI.create(baseUrl + "/rest/v1/venues?on_conflict=canonical_key");
+        for (int start = 0; start < payloads.size(); start += BATCH_SIZE) {
+            List<Map<String, Object>> chunk = payloads.subList(start, Math.min(payloads.size(), start + BATCH_SIZE));
+            HttpResponse<String> resp = sendPostUpsert(endpoint, key, toJson(chunk));
+            if (!is2xx(resp)) {
+                throw new IOException("Supabase batch venue upsert failed (HTTP " + resp.statusCode() + "): " + resp.body());
+            }
+            Object parsed = new MiniJsonParser(resp.body()).parse();
+            if (parsed instanceof List<?> list) {
+                for (Object item : list) {
+                    if (!(item instanceof Map<?, ?> raw)) continue;
+                    Map<String, Object> row = (Map<String, Object>) raw;
+                    String uuid = str(row.get("id"));
+                    String ck = str(row.get("canonical_key"));
+                    if (uuid != null && ck != null && localIdsByCanonical.containsKey(ck)) {
+                        for (Long lid : localIdsByCanonical.get(ck)) {
+                            result.put(lid, uuid);
+                        }
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<Long, String> batchUpsertRestrooms(String baseUrl, String key, List<Restroom> restrooms,
+                                                   Map<Long, String> venueUuidByLocalId)
+            throws IOException, InterruptedException {
+        Map<Long, String> result = new HashMap<>();
+        if (restrooms == null || restrooms.isEmpty()) return result;
+
+        Map<String, List<Long>> localIdsByKey = new LinkedHashMap<>();
+        Map<String, Restroom> restroomByKey = new LinkedHashMap<>();
+        Map<String, String> venueUuidByKey = new LinkedHashMap<>();
+
+        for (Restroom r : restrooms) {
+            String vUuid = venueUuidByLocalId.get(r.venueId());
+            if (vUuid == null) continue;
+            String composite = vUuid + "|" + buildLocationDetail(r) + "|" + mapGenderToSupabase(r.genderAccess());
+            localIdsByKey.computeIfAbsent(composite, k -> new ArrayList<>()).add(r.id());
+            restroomByKey.putIfAbsent(composite, r);
+            venueUuidByKey.putIfAbsent(composite, vUuid);
+        }
+
+        List<String> keys = new ArrayList<>(restroomByKey.keySet());
+        URI endpoint = URI.create(baseUrl + "/rest/v1/restrooms?on_conflict=venue_id,location_detail,gender_access");
+        for (int start = 0; start < keys.size(); start += BATCH_SIZE) {
+            List<String> slice = keys.subList(start, Math.min(keys.size(), start + BATCH_SIZE));
+            List<Map<String, Object>> chunkFull = new ArrayList<>(slice.size());
+            for (String k : slice) {
+                chunkFull.add(buildRestroomPayload(restroomByKey.get(k), venueUuidByKey.get(k), true));
+            }
+            HttpResponse<String> resp = sendPostUpsert(endpoint, key, toJson(chunkFull));
+            if (!is2xx(resp)) {
+                List<Map<String, Object>> chunkCore = new ArrayList<>(slice.size());
+                for (String k : slice) {
+                    chunkCore.add(buildRestroomPayload(restroomByKey.get(k), venueUuidByKey.get(k), false));
+                }
+                resp = sendPostUpsert(endpoint, key, toJson(chunkCore));
+            }
+            if (!is2xx(resp)) {
+                throw new IOException("Supabase batch restroom upsert failed (HTTP " + resp.statusCode() + "): " + resp.body());
+            }
+            Object parsed = new MiniJsonParser(resp.body()).parse();
+            if (parsed instanceof List<?> list) {
+                for (Object item : list) {
+                    if (!(item instanceof Map<?, ?> raw)) continue;
+                    Map<String, Object> row = (Map<String, Object>) raw;
+                    String uuid = str(row.get("id"));
+                    String vUuid = str(row.get("venue_id"));
+                    String loc = str(row.get("location_detail"));
+                    String gen = str(row.get("gender_access"));
+                    if (uuid != null && vUuid != null && loc != null && gen != null) {
+                        String composite = vUuid + "|" + loc + "|" + gen;
+                        if (localIdsByKey.containsKey(composite)) {
+                            for (Long lid : localIdsByKey.get(composite)) {
+                                result.put(lid, uuid);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    private int batchUpsertRows(String endpointUrl, String key, List<Map<String, Object>> rows) {
+        return batchUpsertRows(endpointUrl, key, rows, false);
+    }
+
+    private int batchUpsertRows(String endpointUrl, String key, List<Map<String, Object>> rows, boolean ignoreDuplicates) {
+        if (rows == null || rows.isEmpty()) return 0;
+        int pushed = 0;
+        URI endpoint = URI.create(endpointUrl);
+        for (int start = 0; start < rows.size(); start += BATCH_SIZE) {
+            List<Map<String, Object>> chunk = rows.subList(start, Math.min(rows.size(), start + BATCH_SIZE));
+            try {
+                HttpResponse<String> resp = ignoreDuplicates
+                        ? sendPostInsertIgnore(endpoint, key, toJson(chunk))
+                        : sendPostUpsert(endpoint, key, toJson(chunk));
+                if (is2xx(resp)) {
+                    pushed += chunk.size();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return pushed;
+    }
+
+    private Map<String, Object> buildReviewPayload(String restroomUuid, Review rev) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("review_key", sha256(restroomUuid + "|" + rev.reviewerName() + "|" + rev.visitedDate() + "|" + rev.fieldNotes()));
+        body.put("restroom_id", restroomUuid);
+        body.put("reviewer_name", rev.reviewerName());
+        body.put("water_pressure_rating", rev.waterPressureRating());
+        body.put("cleanliness_rating", rev.cleanlinessRating());
+        body.put("poopability_rating", rev.poopabilityRating());
+        body.put("crowd_level", rev.crowdLevel().name());
+        body.put("field_notes", rev.fieldNotes());
+        body.put("visited_date", rev.visitedDate());
+        return body;
+    }
+
+    private Map<String, Object> buildStatusReportPayload(String restroomUuid, StatusReport sr) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("report_key", sha256(restroomUuid + "|" + sr.reporterName() + "|" + sr.issueType().name() + "|" + (sr.details() != null ? sr.details() : "")));
+        body.put("restroom_id", restroomUuid);
+        body.put("reporter_name", sr.reporterName());
+        body.put("issue_type", sr.issueType().name());
+        body.put("details", sr.details());
+        body.put("status", sr.status().name());
+        return body;
+    }
+
+    private Map<String, Object> buildAuditLogPayload(AuditLog log) {
+        String actor = log.actorName() != null ? log.actorName() : "SYSTEM";
+        String created = log.createdAt() != null ? DateTimeUtil.toIso(log.createdAt()) : "";
+        String logKey = sha256(actor + "|" + log.action() + "|" + log.targetTable() + "|" + log.targetId() + "|"
+                + (log.summary() != null ? log.summary() : "") + "|" + created);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("log_key", logKey);
+        body.put("actor_name", actor);
+        body.put("action", log.action());
+        body.put("target_table", log.targetTable());
+        body.put("target_ref", String.valueOf(log.targetId()));
+        body.put("summary", log.summary());
+        return body;
+    }
+
+    private String ensureVenueUuid(String baseUrl, String key, long localVenueId)
+            throws SQLException, IOException, InterruptedException {
+        String cached = venueDao.findCloudId(localVenueId);
+        if (cached != null && !cached.isBlank()) {
+            return cached;
+        }
+        Venue v = venueDao.findById(localVenueId).orElse(null);
+        if (v == null) return null;
+        String uuid = upsertVenue(baseUrl, key, v);
+        if (uuid != null) {
+            venueDao.updateCloudId(localVenueId, uuid);
+        }
+        return uuid;
+    }
+
     private String ensureRestroomUuid(String baseUrl, String key, long localRestroomId)
             throws SQLException, IOException, InterruptedException {
+        String cached = restroomDao.findCloudId(localRestroomId);
+        if (cached != null && !cached.isBlank()) {
+            return cached;
+        }
         Restroom r = restroomDao.findById(localRestroomId).orElse(null);
         if (r == null) return null;
         String vUuid = ensureVenueUuid(baseUrl, key, r.venueId());
         if (vUuid == null) return null;
-        return upsertRestroom(baseUrl, key, r, vUuid);
+        String uuid = upsertRestroom(baseUrl, key, r, vUuid);
+        if (uuid != null) {
+            restroomDao.updateCloudId(localRestroomId, uuid);
+        }
+        return uuid;
     }
 
     public Map<String, Object> buildVenuePayload(Venue v) {
@@ -799,9 +1053,8 @@ public class SupabaseSyncService {
         double safeFee = Math.min(9999.99, Math.max(0.0, Math.round(r.accessFeePhp() * 100.0) / 100.0));
         body.put("is_paid", safeFee > 0.0);
         body.put("fee_php", safeFee);
-        if (r.lastVerifiedAt() != null) {
-            body.put("last_reported_at", DateTimeUtil.toIso(r.lastVerifiedAt()) + "Z");
-        }
+        String lastVerIso = r.lastVerifiedAt() != null ? DateTimeUtil.toIso(r.lastVerifiedAt()) + "Z" : null;
+        body.put("last_reported_at", lastVerIso);
         if (includeDesktopColumns) {
             body.put("building_wing", r.buildingWing() != null && !r.buildingWing().isBlank() ? r.buildingWing() : null);
             body.put("floor_level", r.floorLevel());
@@ -813,9 +1066,7 @@ public class SupabaseSyncService {
             body.put("has_aircon", r.hasAircon());
             body.put("is_pwd_accessible", r.pwdAccessible());
             body.put("verification_status", r.verificationStatus().name());
-            if (r.lastVerifiedAt() != null) {
-                body.put("last_verified_at", DateTimeUtil.toIso(r.lastVerifiedAt()) + "Z");
-            }
+            body.put("last_verified_at", lastVerIso);
         }
         return body;
     }
@@ -832,7 +1083,11 @@ public class SupabaseSyncService {
         }
         Object parsed = new MiniJsonParser(resp.body()).parse();
         if (parsed instanceof List<?> list && !list.isEmpty() && list.get(0) instanceof Map<?, ?> row) {
-            return str(((Map<String, Object>) row).get("id"));
+            String uuid = str(((Map<String, Object>) row).get("id"));
+            if (uuid != null && v.id() > 0) {
+                try { venueDao.updateCloudId(v.id(), uuid); } catch (SQLException ignored) {}
+            }
+            return uuid;
         }
         return null;
     }
@@ -851,28 +1106,21 @@ public class SupabaseSyncService {
         }
         Object parsed = new MiniJsonParser(resp.body()).parse();
         if (parsed instanceof List<?> list && !list.isEmpty() && list.get(0) instanceof Map<?, ?> row) {
-            return str(((Map<String, Object>) row).get("id"));
+            String uuid = str(((Map<String, Object>) row).get("id"));
+            if (uuid != null && r.id() > 0) {
+                try { restroomDao.updateCloudId(r.id(), uuid); } catch (SQLException ignored) {}
+            }
+            return uuid;
         }
         return null;
     }
 
     private boolean tryUpsertReview(String baseUrl, String key, String restroomUuid, Review rev) {
         try {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("review_key", sha256(restroomUuid + "|" + rev.reviewerName() + "|" + rev.visitedDate() + "|" + rev.fieldNotes()));
-            body.put("restroom_id", restroomUuid);
-            body.put("reviewer_name", rev.reviewerName());
-            body.put("water_pressure_rating", rev.waterPressureRating());
-            body.put("cleanliness_rating", rev.cleanlinessRating());
-            body.put("poopability_rating", rev.poopabilityRating());
-            body.put("crowd_level", rev.crowdLevel().name());
-            body.put("field_notes", rev.fieldNotes());
-            body.put("visited_date", rev.visitedDate());
-
             HttpResponse<String> resp = sendPostUpsert(
                     URI.create(baseUrl + "/rest/v1/reviews?on_conflict=review_key"),
                     key,
-                    toJson(List.of(body))
+                    toJson(List.of(buildReviewPayload(restroomUuid, rev)))
             );
             return is2xx(resp);
         } catch (Exception ignored) {
@@ -882,18 +1130,10 @@ public class SupabaseSyncService {
 
     private boolean tryUpsertStatusReport(String baseUrl, String key, String restroomUuid, StatusReport sr) {
         try {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("report_key", sha256(restroomUuid + "|" + sr.reporterName() + "|" + sr.issueType().name() + "|" + (sr.details() != null ? sr.details() : "")));
-            body.put("restroom_id", restroomUuid);
-            body.put("reporter_name", sr.reporterName());
-            body.put("issue_type", sr.issueType().name());
-            body.put("details", sr.details());
-            body.put("status", sr.status().name());
-
             HttpResponse<String> resp = sendPostUpsert(
                     URI.create(baseUrl + "/rest/v1/status_reports?on_conflict=report_key"),
                     key,
-                    toJson(List.of(body))
+                    toJson(List.of(buildStatusReportPayload(restroomUuid, sr)))
             );
             return is2xx(resp);
         } catch (Exception ignored) {
@@ -932,22 +1172,10 @@ public class SupabaseSyncService {
 
     private boolean tryUpsertAuditLog(String baseUrl, String key, AuditLog log) {
         try {
-            String actor = log.actorName() != null ? log.actorName() : "SYSTEM";
-            String created = log.createdAt() != null ? DateTimeUtil.toIso(log.createdAt()) : "";
-            String logKey = sha256(actor + "|" + log.action() + "|" + log.targetTable() + "|" + log.targetId() + "|"
-                    + (log.summary() != null ? log.summary() : "") + "|" + created);
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("log_key", logKey);
-            body.put("actor_name", actor);
-            body.put("action", log.action());
-            body.put("target_table", log.targetTable());
-            body.put("target_ref", String.valueOf(log.targetId()));
-            body.put("summary", log.summary());
-
-            HttpResponse<String> resp = sendPostUpsert(
+            HttpResponse<String> resp = sendPostInsertIgnore(
                     URI.create(baseUrl + "/rest/v1/audit_logs?on_conflict=log_key"),
                     key,
-                    toJson(List.of(body))
+                    toJson(List.of(buildAuditLogPayload(log)))
             );
             return is2xx(resp);
         } catch (Exception ignored) {
@@ -963,7 +1191,10 @@ public class SupabaseSyncService {
                 .header("apikey", key)
                 .header("Accept", "application/json")
                 .header("User-Agent", "maybidetba-desktop-client/1.0");
-        if (!key.startsWith("sb_publishable_") && !key.startsWith("sb_secret_")
+        String userJwt = this.authAccessToken;
+        if (userJwt != null && !userJwt.isBlank()) {
+            builder.header("Authorization", "Bearer " + userJwt);
+        } else if (!key.startsWith("sb_publishable_") && !key.startsWith("sb_secret_")
                 && key.chars().filter(c -> c == '.').count() == 2) {
             builder.header("Authorization", "Bearer " + key);
         }
@@ -979,6 +1210,16 @@ public class SupabaseSyncService {
         HttpRequest req = baseRequest(uri, key)
                 .header("Content-Type", "application/json")
                 .header("Prefer", "resolution=merge-duplicates,return=representation")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
+                .build();
+        return httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+
+    private HttpResponse<String> sendPostInsertIgnore(URI uri, String key, String jsonBody)
+            throws IOException, InterruptedException {
+        HttpRequest req = baseRequest(uri, key)
+                .header("Content-Type", "application/json")
+                .header("Prefer", "resolution=ignore-duplicates,return=minimal")
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
                 .build();
         return httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

@@ -21,10 +21,114 @@ public class AuthService {
 
     private final UserDao userDao;
     private final AuditLogDao auditLogDao;
+    private SupabaseAuthService supabaseAuthService;
+    private SupabaseSyncService supabaseSyncService;
+
+    public record AuthOutcome(
+            User user,
+            SupabaseAuthService.AuthSession cloudSession,
+            boolean emailConfirmationRequired,
+            String infoMessage
+    ) {}
 
     public AuthService(UserDao userDao, AuditLogDao auditLogDao) {
         this.userDao = userDao;
         this.auditLogDao = auditLogDao;
+    }
+
+    public void setSupabaseAuthService(SupabaseAuthService supabaseAuthService) {
+        this.supabaseAuthService = supabaseAuthService;
+    }
+
+    public void setSupabaseSyncService(SupabaseSyncService supabaseSyncService) {
+        this.supabaseSyncService = supabaseSyncService;
+    }
+
+    /**
+     * Unified sign-in: authenticates email addresses via Supabase Auth (roaming across Desktop & Mobile PWA),
+     * while preserving local username sign-in (including offline mode and quick demo accounts).
+     */
+    public AuthOutcome authenticateUnified(String identifier, String plainPassword) throws Exception {
+        if (ValidationUtil.isBlank(identifier) || ValidationUtil.isBlank(plainPassword)) {
+            throw new IllegalArgumentException("Email or username and password are required.");
+        }
+        String trimmed = identifier.trim();
+        if (SupabaseAuthService.isEmailIdentifier(trimmed)
+                && supabaseAuthService != null
+                && supabaseAuthService.isConfigured()) {
+            SupabaseAuthService.AuthSession session = supabaseAuthService.signInWithEmail(trimmed, plainPassword);
+            User localUser = userDao.upsertCloudAuthUser(
+                    session.userId(), session.email(), session.username(), session.displayName());
+            if (supabaseSyncService != null && session.hasActiveToken()) {
+                supabaseSyncService.setAuthAccessToken(session.accessToken());
+            }
+            logAudit(localUser, "CLOUD_LOGIN", "users", localUser.id(),
+                    "Signed in via Supabase Auth as " + session.email());
+            return new AuthOutcome(localUser, session, false, "Signed in with Supabase cloud account.");
+        }
+        User local = authenticate(trimmed, plainPassword);
+        if (supabaseSyncService != null) {
+            supabaseSyncService.setAuthAccessToken(null);
+        }
+        return new AuthOutcome(local, null, false, null);
+    }
+
+    /**
+     * Unified registration: creates a cloud Supabase Auth account when given an email address,
+     * or a local Contributor account when given a plain username.
+     */
+    public AuthOutcome registerUnified(String identifier, String displayName, String plainPassword, String confirmPassword)
+            throws Exception {
+        if (ValidationUtil.isBlank(displayName)) {
+            throw new IllegalArgumentException("Display name is required.");
+        }
+        if (ValidationUtil.isBlank(identifier)) {
+            throw new IllegalArgumentException("Email or username is required.");
+        }
+        if (plainPassword == null || plainPassword.length() < 6) {
+            throw new IllegalArgumentException("Password must be at least 6 characters.");
+        }
+        if (!plainPassword.equals(confirmPassword)) {
+            throw new IllegalArgumentException("Passwords do not match.");
+        }
+
+        String trimmed = identifier.trim();
+        if (SupabaseAuthService.isEmailIdentifier(trimmed)
+                && supabaseAuthService != null
+                && supabaseAuthService.isConfigured()) {
+            SupabaseAuthService.AuthSession session = supabaseAuthService.signUpWithEmail(trimmed, displayName.trim(), plainPassword);
+            if (session.emailConfirmationRequired()) {
+                return new AuthOutcome(
+                        null,
+                        session,
+                        true,
+                        "Account created! Check " + trimmed.toLowerCase() + " to confirm your email, then sign in."
+                );
+            }
+            User localUser = userDao.upsertCloudAuthUser(
+                    session.userId(), session.email(), session.username(), session.displayName());
+            if (supabaseSyncService != null && session.hasActiveToken()) {
+                supabaseSyncService.setAuthAccessToken(session.accessToken());
+            }
+            logAudit(localUser, "CLOUD_REGISTER", "users", localUser.id(),
+                    "Created unified Supabase Auth account for " + session.email());
+            return new AuthOutcome(localUser, session, false, "Welcome! Cloud account synced across Desktop & Mobile.");
+        }
+
+        User created = registerContributor(trimmed, displayName, plainPassword, confirmPassword);
+        if (supabaseSyncService != null) {
+            supabaseSyncService.setAuthAccessToken(null);
+        }
+        return new AuthOutcome(created, null, false, null);
+    }
+
+    public void signOutCloudSession(String accessToken) {
+        if (supabaseSyncService != null) {
+            supabaseSyncService.setAuthAccessToken(null);
+        }
+        if (supabaseAuthService != null && accessToken != null && !accessToken.isBlank()) {
+            supabaseAuthService.signOut(accessToken);
+        }
     }
 
     public User authenticate(String username, String plainPassword) throws SQLException {

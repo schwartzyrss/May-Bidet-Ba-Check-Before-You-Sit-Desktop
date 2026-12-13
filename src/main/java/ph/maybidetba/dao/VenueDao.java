@@ -10,7 +10,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class VenueDao {
@@ -99,6 +101,65 @@ public class VenueDao {
             }
         }
         return list;
+    }
+
+    public String findCloudId(long localId) throws SQLException {
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT cloud_id FROM venues WHERE id = ?")) {
+            ps.setLong(1, localId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("cloud_id") : null;
+            }
+        }
+    }
+
+    public Map<String, Long> findLocalIdsByCloudId() throws SQLException {
+        Map<String, Long> map = new HashMap<>();
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT id, cloud_id FROM venues WHERE cloud_id IS NOT NULL");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String cid = rs.getString("cloud_id");
+                if (cid != null && !cid.isBlank()) {
+                    map.put(cid, rs.getLong("id"));
+                }
+            }
+        }
+        return map;
+    }
+
+    public void updateCloudId(long localId, String cloudId) throws SQLException {
+        if (cloudId == null || cloudId.isBlank()) return;
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement("UPDATE venues SET cloud_id = ? WHERE id = ?")) {
+            ps.setString(1, cloudId.trim());
+            ps.setLong(2, localId);
+            ps.executeUpdate();
+        }
+    }
+
+    public void batchUpdateCloudIds(Map<Long, String> cloudIdByLocalId) throws SQLException {
+        if (cloudIdByLocalId == null || cloudIdByLocalId.isEmpty()) return;
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement("UPDATE venues SET cloud_id = ? WHERE id = ?")) {
+            boolean prev = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                for (Map.Entry<Long, String> entry : cloudIdByLocalId.entrySet()) {
+                    if (entry.getValue() == null || entry.getValue().isBlank()) continue;
+                    ps.setString(1, entry.getValue().trim());
+                    ps.setLong(2, entry.getKey());
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(prev);
+            }
+        }
     }
 
     private Venue mapRow(ResultSet rs) throws SQLException {

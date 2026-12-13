@@ -80,8 +80,8 @@
                 <!-- Sign In Form -->
                 <VBox fx:id="signInForm" spacing="10.0">
                     <VBox spacing="4.0">
-                        <Label text="Username" styleClass="text-muted"/>
-                        <TextField fx:id="loginUsernameField" promptText="Enter your username (e.g., contributor)"
+                        <Label text="Email (Cloud Sync) or Username" styleClass="text-muted"/>
+                        <TextField fx:id="loginUsernameField" promptText="you@email.com or username (e.g., contributor)"
                                    onAction="#handleSignIn"/>
                     </VBox>
                     <VBox spacing="4.0">
@@ -105,8 +105,8 @@
                         <TextField fx:id="regDisplayNameField" promptText="e.g., Alex Rivera"/>
                     </VBox>
                     <VBox spacing="4.0">
-                        <Label text="Username" styleClass="text-muted"/>
-                        <TextField fx:id="regUsernameField" promptText="3–30 chars (letters, numbers, _, .)"/>
+                        <Label text="Email (Cloud Account) or Username" styleClass="text-muted"/>
+                        <TextField fx:id="regUsernameField" promptText="you@email.com (syncs across Desktop &amp; Mobile)"/>
                     </VBox>
                     <HBox spacing="10.0">
                         <VBox spacing="4.0" HBox.hgrow="ALWAYS">

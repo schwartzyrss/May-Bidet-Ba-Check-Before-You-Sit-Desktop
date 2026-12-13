@@ -1,5 +1,6 @@
 package ph.maybidetba.controller;
 
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -13,8 +14,11 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.User;
+import ph.maybidetba.service.AuthService;
+import ph.maybidetba.service.SupabaseAuthService;
 import ph.maybidetba.util.UiIcons;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 public class LoginController {
@@ -134,13 +138,30 @@ public class LoginController {
     @FXML
     private void handleSignIn() {
         hideError();
+        String identifier = loginUsernameField.getText();
+        String password = loginPasswordField.getText();
+        if (SupabaseAuthService.isEmailIdentifier(identifier)) {
+            signInForm.setDisable(true);
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return context.getAuthService().authenticateUnified(identifier, password);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }).whenComplete((outcome, err) -> Platform.runLater(() -> {
+                signInForm.setDisable(false);
+                if (err != null) {
+                    Throwable cause = err.getCause() != null ? err.getCause() : err;
+                    showError(cause.getMessage());
+                } else {
+                    completeAuthOutcome(outcome, identifier);
+                }
+            }));
+            return;
+        }
         try {
-            User user = context.getAuthService().authenticate(
-                    loginUsernameField.getText(),
-                    loginPasswordField.getText()
-            );
-            context.getAppPreferences().setLastUsername(user.username());
-            onAuthenticated.accept(user);
+            AuthService.AuthOutcome outcome = context.getAuthService().authenticateUnified(identifier, password);
+            completeAuthOutcome(outcome, identifier);
         } catch (Exception e) {
             showError(e.getMessage());
         }
@@ -149,18 +170,56 @@ public class LoginController {
     @FXML
     private void handleRegister() {
         hideError();
+        String identifier = regUsernameField.getText();
+        String displayName = regDisplayNameField.getText();
+        String password = regPasswordField.getText();
+        String confirm = regConfirmField.getText();
+        if (SupabaseAuthService.isEmailIdentifier(identifier)) {
+            registerForm.setDisable(true);
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return context.getAuthService().registerUnified(identifier, displayName, password, confirm);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }).whenComplete((outcome, err) -> Platform.runLater(() -> {
+                registerForm.setDisable(false);
+                if (err != null) {
+                    Throwable cause = err.getCause() != null ? err.getCause() : err;
+                    showError(cause.getMessage());
+                } else {
+                    completeAuthOutcome(outcome, identifier);
+                }
+            }));
+            return;
+        }
         try {
-            User created = context.getAuthService().registerContributor(
-                    regUsernameField.getText(),
-                    regDisplayNameField.getText(),
-                    regPasswordField.getText(),
-                    regConfirmField.getText()
-            );
-            context.getAppPreferences().setLastUsername(created.username());
-            onAuthenticated.accept(created);
+            AuthService.AuthOutcome outcome = context.getAuthService().registerUnified(identifier, displayName, password, confirm);
+            completeAuthOutcome(outcome, identifier);
         } catch (Exception e) {
             showError(e.getMessage());
         }
+    }
+
+    private void completeAuthOutcome(AuthService.AuthOutcome outcome, String rawIdentifier) {
+        if (outcome.emailConfirmationRequired()) {
+            loginUsernameField.setText(rawIdentifier != null ? rawIdentifier.trim() : "");
+            tabSignIn.setSelected(true);
+            showError(outcome.infoMessage() != null
+                    ? outcome.infoMessage()
+                    : "Account created! Please check your email to confirm, then sign in.");
+            return;
+        }
+        if (outcome.cloudSession() != null) {
+            SupabaseAuthService.AuthSession cs = outcome.cloudSession();
+            context.getSessionContext().setCloudSession(
+                    cs.userId(), cs.email(), cs.accessToken(), cs.refreshToken());
+            context.getAppPreferences().setLastUsername(cs.email() != null ? cs.email() : outcome.user().username());
+        } else {
+            context.getSessionContext().clearCloudSession();
+            context.getAppPreferences().setLastUsername(outcome.user().username());
+        }
+        onAuthenticated.accept(outcome.user());
     }
 
     @FXML

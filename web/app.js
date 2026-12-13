@@ -6,10 +6,12 @@ import {
   flagIssueEntry,
   getActiveMember,
   getFavorites,
+  refreshCloudSessionIfNeeded,
   registerMember,
   signInMember,
   signOutMember,
   submitReviewEntry,
+  syncCloudFavorites,
   toggleFavoriteEntry
 } from "./supabaseClient.js";
 
@@ -178,7 +180,10 @@ function syncMemberUi() {
   $("memberAuthCard").classList.toggle("hidden", isMember);
   if (isMember) {
     $("memberNameHeading").textContent = state.member.displayName;
-    $("memberUserSub").textContent = `@${state.member.username} · Member Account`;
+    const isCloud = state.member.authProvider === "supabase";
+    $("memberUserSub").textContent = isCloud
+      ? `${state.member.email || "@" + state.member.username} · Cloud Account (Synced)`
+      : `@${state.member.username} · Member Account`;
   }
 
   $("addGuestGate").classList.toggle("hidden", isMember);
@@ -672,28 +677,42 @@ function wireEvents() {
   $("segSignIn").addEventListener("click", () => setAuthTab(true));
   $("segRegister").addEventListener("click", () => setAuthTab(false));
 
-  $("loginForm").addEventListener("submit", (e) => {
+  $("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("authError").classList.add("hidden");
+    const submitBtn = $("loginForm").querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
     try {
-      const m = signInMember($("loginUser").value, $("loginPass").value);
+      const m = await signInMember($("loginUser").value, $("loginPass").value);
       $("loginPass").value = "";
       syncMemberUi();
       renderFinderCards();
       switchView("viewFinder");
-      showToast(`Signed in as ${m.displayName}`);
+      showToast(m.authProvider === "supabase" ? `Signed in (Cloud) as ${m.displayName}` : `Signed in as ${m.displayName}`);
     } catch (err) {
       $("authError").textContent = err.message;
       $("authError").classList.remove("hidden");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
-  $("registerForm").addEventListener("submit", (e) => {
+  $("registerForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("authError").classList.add("hidden");
+    const submitBtn = $("registerForm").querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
     try {
-      const m = registerMember($("regName").value, $("regUser").value, $("regPass").value, $("regConfirm").value);
+      const m = await registerMember($("regName").value, $("regUser").value, $("regPass").value, $("regConfirm").value);
       $("registerForm").reset();
+      if (m.emailConfirmationRequired) {
+        setAuthTab(true);
+        $("loginUser").value = m.email || "";
+        $("authError").textContent = `Account created! Check ${m.email} to confirm your email, then sign in.`;
+        $("authError").classList.remove("hidden");
+        showToast("Check your email to confirm your cloud account.");
+        return;
+      }
       syncMemberUi();
       renderFinderCards();
       switchView("viewFinder");
@@ -701,11 +720,13 @@ function wireEvents() {
     } catch (err) {
       $("authError").textContent = err.message;
       $("authError").classList.remove("hidden");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
-  $("btnSignOut").addEventListener("click", () => {
-    signOutMember();
+  $("btnSignOut").addEventListener("click", async () => {
+    await signOutMember();
     syncMemberUi();
     renderFinderCards();
     switchView("viewFinder");
@@ -722,4 +743,11 @@ if ("serviceWorker" in navigator) {
 
 wireEvents();
 syncMemberUi();
-reloadData();
+(async () => {
+  const active = await refreshCloudSessionIfNeeded();
+  if (active?.username) {
+    await syncCloudFavorites(active.username);
+    syncMemberUi();
+  }
+  await reloadData();
+})();

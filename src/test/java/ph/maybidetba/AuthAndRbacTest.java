@@ -6,6 +6,7 @@ import ph.maybidetba.config.DatabaseManager;
 import ph.maybidetba.model.User;
 import ph.maybidetba.model.UserRole;
 import ph.maybidetba.service.AuthService;
+import ph.maybidetba.service.SupabaseAuthService;
 
 import java.nio.file.Path;
 
@@ -64,5 +65,64 @@ class AuthAndRbacTest {
         User promoted = ctx.getUserDao().findByUsername("alex_r").orElseThrow();
         assertEquals(UserRole.MODERATOR, promoted.role());
         assertTrue(promoted.role().canModerate());
+    }
+
+    @Test
+    void supabaseAuthSessionParsingAndLocalCloudUserLinkingWork() throws Exception {
+        assertTrue(SupabaseAuthService.isEmailIdentifier("juan@example.com"));
+        assertFalse(SupabaseAuthService.isEmailIdentifier("contributor"));
+        assertFalse(SupabaseAuthService.isEmailIdentifier("not an@email.com"));
+
+        // 1. Active JWT session response
+        String activeJson = """
+                {
+                  "access_token": "eyJhbGciOiJIUzI1NiJ9.payload.sig",
+                  "refresh_token": "refresh-tok-123",
+                  "expires_in": 3600,
+                  "user": {
+                    "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                    "email": "maria@example.com",
+                    "user_metadata": {
+                      "display_name": "Maria Cruz",
+                      "username": "maria_cruz"
+                    }
+                  }
+                }
+                """;
+        SupabaseAuthService.AuthSession active = SupabaseAuthService.parseAuthSession(activeJson, null, null);
+        assertEquals("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", active.userId());
+        assertEquals("maria@example.com", active.email());
+        assertEquals("maria_cruz", active.username());
+        assertEquals("Maria Cruz", active.displayName());
+        assertTrue(active.hasActiveToken());
+        assertFalse(active.emailConfirmationRequired());
+
+        // 2. Email confirmation required response (no access_token returned)
+        String confirmJson = """
+                {
+                  "id": "ffffffff-1111-2222-3333-444444444444",
+                  "email": "newuser@example.com",
+                  "user_metadata": { "display_name": "New User" }
+                }
+                """;
+        SupabaseAuthService.AuthSession pending = SupabaseAuthService.parseAuthSession(confirmJson, "newuser@example.com", "New User");
+        assertFalse(pending.hasActiveToken());
+        assertTrue(pending.emailConfirmationRequired());
+        assertEquals("New User", pending.displayName());
+
+        // 3. Error extraction
+        assertEquals("Invalid login credentials",
+                SupabaseAuthService.extractErrorMessage("{\"error_description\":\"Invalid login credentials\"}", "fallback"));
+
+        // 4. Local SQLite cloud user upsert idempotency
+        DatabaseManager db = new DatabaseManager(tempDir.resolve("cloud_user.db"));
+        db.initialize();
+        AppContext ctx = new AppContext(db);
+        User first = ctx.getUserDao().upsertCloudAuthUser(active.userId(), active.email(), active.username(), active.displayName());
+        User second = ctx.getUserDao().upsertCloudAuthUser(active.userId(), active.email(), active.username(), "Maria C.");
+        assertEquals(first.id(), second.id());
+        assertEquals("Maria C.", second.displayName());
+        assertTrue(ctx.getUserDao().findByCloudAuthId(active.userId()).isPresent());
+        assertTrue(ctx.getUserDao().findByEmail("MARIA@EXAMPLE.COM").isPresent());
     }
 }

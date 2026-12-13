@@ -22,8 +22,8 @@ A cross-platform public restroom & bidet finder for the Philippines — featurin
 
 - **Swiss/Linear Flat Design System:** High-contrast, clean Light and Dark themes shared across both Desktop and Mobile Web.
 - **Zero-Friction Guest Access:** Opens directly into the **Emergency Finder** with instant search, city filters, working-bidet/free-entry/PWD/tissue chips, and verdict scoring — no login required.
-- **Optional Member Accounts:** Sign in or register to add/edit restrooms, post weighted field reviews (**Poopability 40%**, **Cleanliness 30%**, **Water Pressure 30%**), confirm `Still Working`, flag live issues (`Bidet Broken`, `No Water`, `Fee Changed`, `Closed / Renovation`), and save Favorites.
-- **Offline-First + Live Two-Way Cloud Sync:** Desktop persists locally in `data/maybidetba.db` (SQLite) and performs automatic 7-table two-way sync with Supabase using only the public publishable key.
+- **Optional Unified Member Accounts (Supabase Auth):** Sign in or register with an **email address** to roam your Member account, favorites, reviews, and flags across both Desktop and Mobile PWA via Supabase Auth (offline local accounts and quick demo login remain supported).
+- **Offline-First + Fast Batched UUID Cloud Sync:** Desktop persists locally in `data/maybidetba.db` (SQLite) with deterministic `cloud_id` UUID tracking and performs fast batched 7-table two-way sync with Supabase using only the public publishable key + user JWT.
 - **Export & Utility Tools:** Desktop supports PDF guide generation (OpenPDF) and shareable restroom card exports; Mobile PWA adds GPS **Near Me** sorting, one-tap Google Maps directions, and native sharing.
 
 ---
@@ -58,7 +58,7 @@ python -m http.server 8080 -d web
 Then open `http://localhost:8080` on desktop or `http://<your-lan-ip>:8080` on your phone. See [`web/README.md`](web/README.md) for PWA installation and hosting details.
 
 ### 4. Sync / Activate Live Supabase Data
-Apply [`supabase/migrations/001_maybidetba_schema.sql`](supabase/migrations/001_maybidetba_schema.sql) and [`supabase/migrations/002_desktop_full_sync.sql`](supabase/migrations/002_desktop_full_sync.sql) in your Supabase SQL Editor, then run:
+Apply [`supabase/migrations/001_maybidetba_schema.sql`](supabase/migrations/001_maybidetba_schema.sql), [`supabase/migrations/002_desktop_full_sync.sql`](supabase/migrations/002_desktop_full_sync.sql), and optionally [`supabase/migrations/003_supabase_auth_and_rls.sql`](supabase/migrations/003_supabase_auth_and_rls.sql) in your Supabase SQL Editor, then run:
 ```powershell
 .\scripts\activate_live.ps1
 ```

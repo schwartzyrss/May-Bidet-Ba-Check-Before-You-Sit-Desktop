@@ -6,6 +6,10 @@ public class SessionContext {
     private User currentUser;
     private Long selectedRestroomId;
     private boolean darkTheme;
+    private String cloudAuthUserId;
+    private String cloudEmail;
+    private String cloudAccessToken;
+    private String cloudRefreshToken;
 
     public User getCurrentUser() {
         return currentUser;
@@ -14,6 +18,29 @@ public class SessionContext {
     public void setCurrentUser(User currentUser) {
         this.currentUser = currentUser;
     }
+
+    public void setCloudSession(String userId, String email, String accessToken, String refreshToken) {
+        this.cloudAuthUserId = userId;
+        this.cloudEmail = email;
+        this.cloudAccessToken = accessToken;
+        this.cloudRefreshToken = refreshToken;
+    }
+
+    public void clearCloudSession() {
+        this.cloudAuthUserId = null;
+        this.cloudEmail = null;
+        this.cloudAccessToken = null;
+        this.cloudRefreshToken = null;
+    }
+
+    public boolean isCloudAuthenticated() {
+        return cloudAccessToken != null && !cloudAccessToken.isBlank();
+    }
+
+    public String getCloudAuthUserId() { return cloudAuthUserId; }
+    public String getCloudEmail() { return cloudEmail; }
+    public String getCloudAccessToken() { return cloudAccessToken; }
+    public String getCloudRefreshToken() { return cloudRefreshToken; }
 
     public Long getSelectedRestroomId() {
         return selectedRestroomId;

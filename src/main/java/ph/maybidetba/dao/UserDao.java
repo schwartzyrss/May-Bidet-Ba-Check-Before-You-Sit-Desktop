@@ -64,6 +64,112 @@ public class UserDao {
         }
     }
 
+    public Optional<User> findByEmail(String email) throws SQLException {
+        if (email == null || email.isBlank()) return Optional.empty();
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "SELECT id, username, password_hash, display_name, role, created_at FROM users WHERE LOWER(email) = LOWER(?)")) {
+            ps.setString(1, email.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(mapRow(rs)) : Optional.empty();
+            }
+        }
+    }
+
+    public Optional<User> findByCloudAuthId(String cloudAuthId) throws SQLException {
+        if (cloudAuthId == null || cloudAuthId.isBlank()) return Optional.empty();
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "SELECT id, username, password_hash, display_name, role, created_at FROM users WHERE cloud_auth_id = ?")) {
+            ps.setString(1, cloudAuthId.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(mapRow(rs)) : Optional.empty();
+            }
+        }
+    }
+
+    /**
+     * Inserts or links a locally cached user record for a Supabase Auth member so local SQLite foreign keys
+     * (reviews, favorites, audit_logs) work seamlessly across Desktop and Mobile PWA.
+     */
+    public User upsertCloudAuthUser(String cloudAuthId, String email, String preferredUsername, String displayName)
+            throws SQLException {
+        String cleanEmail = email != null ? email.trim().toLowerCase() : null;
+        String cleanAuthId = cloudAuthId != null ? cloudAuthId.trim() : null;
+        String safeDisplay = (displayName != null && !displayName.isBlank())
+                ? displayName.trim()
+                : (cleanEmail != null ? cleanEmail.split("@")[0] : "Member");
+
+        Optional<User> existing = findByCloudAuthId(cleanAuthId);
+        if (existing.isEmpty() && cleanEmail != null) {
+            existing = findByEmail(cleanEmail);
+        }
+        String candidateUser = normalizeUsernameCandidate(preferredUsername, cleanEmail);
+        if (existing.isEmpty() && candidateUser != null) {
+            Optional<User> byUser = findByUsername(candidateUser);
+            if (byUser.isPresent()) {
+                existing = byUser;
+            }
+        }
+
+        if (existing.isPresent()) {
+            User u = existing.get();
+            try (Connection conn = db.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(
+                         "UPDATE users SET cloud_auth_id = COALESCE(?, cloud_auth_id), email = COALESCE(?, email), display_name = ? WHERE id = ?")) {
+                ps.setString(1, cleanAuthId);
+                ps.setString(2, cleanEmail);
+                ps.setString(3, safeDisplay);
+                ps.setLong(4, u.id());
+                ps.executeUpdate();
+            }
+            return new User(u.id(), u.username(), u.passwordHash(), safeDisplay, u.role(), u.createdAt());
+        }
+
+        String uniqueUsername = candidateUser != null ? candidateUser : "member";
+        int suffix = 1;
+        while (findByUsername(uniqueUsername).isPresent()) {
+            uniqueUsername = candidateUser + "_" + (++suffix);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        String randomHash = PasswordUtil.hash("supabase-auth-" + (cleanAuthId != null ? cleanAuthId : System.nanoTime()));
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "INSERT INTO users (username, password_hash, display_name, role, created_at, cloud_auth_id, email) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, uniqueUsername);
+            ps.setString(2, randomHash);
+            ps.setString(3, safeDisplay);
+            ps.setString(4, UserRole.CONTRIBUTOR.name());
+            ps.setString(5, DateTimeUtil.toIso(now));
+            ps.setString(6, cleanAuthId);
+            ps.setString(7, cleanEmail);
+            ps.executeUpdate();
+            long id = 0;
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    id = keys.getLong(1);
+                }
+            }
+            return new User(id, uniqueUsername, randomHash, safeDisplay, UserRole.CONTRIBUTOR, now);
+        }
+    }
+
+    private static String normalizeUsernameCandidate(String preferred, String email) {
+        String raw = (preferred != null && !preferred.isBlank())
+                ? preferred
+                : (email != null && email.contains("@") ? email.substring(0, email.indexOf('@')) : "member");
+        String cleaned = raw.trim().toLowerCase().replaceAll("[^a-z0-9_.-]", "_");
+        if (cleaned.length() < 3) {
+            cleaned = cleaned + "_user";
+        }
+        if (cleaned.length() > 30) {
+            cleaned = cleaned.substring(0, 30);
+        }
+        return cleaned;
+    }
+
     public List<User> findAll() throws SQLException {
         List<User> list = new ArrayList<>();
         try (Connection conn = db.getConnection();

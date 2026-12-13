@@ -28,7 +28,8 @@ public class DatabaseManager {
             "V1__init",
             "V2__indexes",
             "V3__favorites",
-            "V4__source_posts"
+            "V4__source_posts",
+            "V5__cloud_uuids_and_auth"
     );
 
     private final String jdbcUrl;
