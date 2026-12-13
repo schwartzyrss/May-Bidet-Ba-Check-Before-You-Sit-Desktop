@@ -1,4 +1,4 @@
-const CACHE_NAME = "maybidetba-pwa-v8";
+const CACHE_NAME = "maybidetba-pwa-v9";
 const APP_SHELL = [
   "./",
   "./index.html",

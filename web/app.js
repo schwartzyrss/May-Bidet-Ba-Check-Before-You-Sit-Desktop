@@ -202,7 +202,7 @@ async function reloadData() {
 
     const isLive = res.mode === "SUPABASE";
     $("syncDot").classList.toggle("offline", !isLive);
-    $("syncModeText").textContent = isLive ? "Live" : "Offline Mode";
+    $("syncModeText").textContent = isLive ? `Live · ${state.restrooms.length} CRs` : "Offline Mode";
 
     populateCities();
     renderFinderCards();
@@ -240,7 +240,7 @@ function getFilteredRestrooms() {
     if (f.tissue && !r.has_tissue) return false;
     if (f.city && (r.city || "").toLowerCase() !== f.city.toLowerCase()) return false;
     if (q) {
-      const hay = `${r.venue_name} ${r.city} ${r.province} ${r.building_wing} ${r.floor_level} ${r.landmark_hint} ${r.location_detail}`.toLowerCase();
+      const hay = `${r.venue_name} ${r.city} ${r.province} ${r.address || ""} ${r.building_wing} ${r.floor_level} ${r.landmark_hint} ${r.location_detail}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;

@@ -324,14 +324,14 @@ export async function fetchAllRestrooms() {
     "has_aircon,is_pwd_accessible,verification_status,last_verified_at," +
     "venues!inner(id,name,category,branch,city,province_or_region,address,latitude,longitude)"
   );
-  let resp = await fetch(`${url}/rest/v1/restrooms?select=${extendedSelect}&limit=500`, { headers });
+  let resp = await fetch(`${url}/rest/v1/restrooms?select=${extendedSelect}&limit=1000`, { headers });
   if (!resp.ok) {
     const coreSelect = encodeURIComponent(
       "id,venue_id,location_detail,gender_access,bidet_status,water_pressure,has_tissue,has_soap," +
       "is_paid,fee_php,last_reported_at," +
       "venues!inner(id,name,category,branch,city,province_or_region,address,latitude,longitude)"
     );
-    resp = await fetch(`${url}/rest/v1/restrooms?select=${coreSelect}&limit=500`, { headers });
+    resp = await fetch(`${url}/rest/v1/restrooms?select=${coreSelect}&limit=1000`, { headers });
   }
   if (!resp.ok) {
     throw new Error(`Supabase fetch failed (HTTP ${resp.status})`);
@@ -340,9 +340,9 @@ export async function fetchAllRestrooms() {
 
   // Pull optional secondary tables (reviews, status_reports, source_posts) gracefully
   const [reviewsRows, flagsRows, sourceRows] = await Promise.all([
-    safeGetJson(`${url}/rest/v1/reviews?select=*&limit=500`, headers),
-    safeGetJson(`${url}/rest/v1/status_reports?select=*&limit=500`, headers),
-    safeGetJson(`${url}/rest/v1/source_posts?select=*&limit=500`, headers)
+    safeGetJson(`${url}/rest/v1/reviews?select=*&limit=1000`, headers),
+    safeGetJson(`${url}/rest/v1/status_reports?select=*&limit=1000`, headers),
+    safeGetJson(`${url}/rest/v1/source_posts?select=*&limit=1000`, headers)
   ]);
 
   const reviewsByRestroom = groupBy(reviewsRows, "restroom_id");
