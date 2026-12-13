@@ -8,6 +8,7 @@ Zero-fabrication guarantee:
   - Leaves unmatched venues as NULL.
 """
 
+import argparse
 import json
 import os
 import sqlite3
@@ -107,6 +108,11 @@ def patch_supabase_venue(base_url: str, sec_key: str, cloud_id: str, lat: float,
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Geocode Philippine venues missing coordinates.")
+    parser.add_argument("--province", type=str, default="", help="Optional province filter (e.g., Batangas)")
+    parser.add_argument("--limit", type=int, default=0, help="Optional max venues to process")
+    args = parser.parse_args()
+
     root = Path(__file__).resolve().parent.parent
     db_path = root / "data" / "maybidetba.db"
     env = load_env(root / ".env")
@@ -115,10 +121,19 @@ def main() -> None:
 
     con = sqlite3.connect(db_path)
     cur = con.cursor()
-    rows = cur.execute(
+    sql = (
         "SELECT id, name, city_municipality, province_region, address_notes, cloud_id "
-        "FROM venues WHERE latitude IS NULL OR longitude IS NULL ORDER BY id ASC"
-    ).fetchall()
+        "FROM venues WHERE (latitude IS NULL OR longitude IS NULL)"
+    )
+    params: list[object] = []
+    if args.province.strip():
+        sql += " AND LOWER(province_region) = LOWER(?)"
+        params.append(args.province.strip())
+    sql += " ORDER BY CASE WHEN LOWER(province_region) = 'batangas' THEN 0 ELSE 1 END, id ASC"
+    if args.limit > 0:
+        sql += " LIMIT ?"
+        params.append(args.limit)
+    rows = cur.execute(sql, params).fetchall()
 
     print(f"[Geocode] Checking {len(rows)} venues missing coordinates...")
     matched = 0
