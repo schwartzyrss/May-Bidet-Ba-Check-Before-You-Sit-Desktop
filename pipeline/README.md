@@ -8,9 +8,10 @@ Reproducible data ingestion pipeline from public posts on `https://www.facebook.
    ```powershell
    python -m pip install -r pipeline/requirements.txt
    ```
-2. Apply both Supabase PostgreSQL schema & RLS migrations in your Supabase SQL Editor or CLI:
+2. Apply all three Supabase PostgreSQL schema & RLS migrations in your Supabase SQL Editor or CLI:
    - `supabase/migrations/001_maybidetba_schema.sql`
    - `supabase/migrations/002_desktop_full_sync.sql`
+   - `supabase/migrations/003_supabase_auth_and_rls.sql`
 3. Copy `.env.example` to `.env` (never commit `.env`) and fill in:
    - `SUPABASE_URL`
    - `SUPABASE_SECRET_KEY` (`sb_secret_...` — **ingestion scripts only**)
@@ -26,6 +27,18 @@ To verify your Supabase schema, push local SQLite data (`data/maybidetba.db`), a
 Or push local SQLite records directly:
 ```powershell
 python -m pipeline.push_sqlite_to_supabase
+```
+
+### Ingest Verified Photo-Card Batches & Geocode Philippine Venues
+Verified community photo-card JSONL batches live in `data/raw/facebook_photos_batch_01..04.jsonl`. To idempotently upsert a batch into both live Supabase and local SQLite:
+```powershell
+python -m pipeline.ingest_verified_batch --batch data/raw/facebook_photos_batch_04.jsonl
+```
+To politely geocode Philippine venues missing GPS coordinates via OpenStreetMap Nominatim (rate-limited at 1 req/sec with zero fabrication):
+```powershell
+python -m pipeline.geocode_venues
+# Or target a specific province:
+python -m pipeline.geocode_venues --province Batangas
 ```
 
 ### End-to-End Orchestrator

@@ -2,8 +2,8 @@
 
 This project uses an **offline-first dual-database architecture**:
 
-1. **Local SQLite (`./data/maybidetba.db`)** — Powers the JavaFX desktop application with instant offline reads/writes, WAL concurrency, and automatic versioned migrations (`src/main/resources/db/migrations/`).
-2. **Supabase PostgreSQL (Cloud Sync & Ingestion)** — Stores verified community restroom records, raw Facebook provenance posts, reviews, flags, favorites, and audit logs with Row Level Security (RLS) (`supabase/migrations/`).
+1. **Local SQLite (`./data/maybidetba.db`)** — Powers the JavaFX desktop application with instant offline reads/writes, WAL concurrency, deterministic `cloud_id` UUID tracking, and automatic versioned migrations (`src/main/resources/db/migrations/`).
+2. **Supabase PostgreSQL (Cloud Sync, Auth & Ingestion)** — Stores verified community restroom records, raw Facebook provenance posts, reviews, flags, favorites, audit logs, and unified Member profiles with Supabase Auth + Row Level Security (RLS) (`supabase/migrations/`).
 
 ---
 
@@ -14,6 +14,7 @@ Migrations applied automatically on startup by `DatabaseManager`:
 - `src/main/resources/db/migrations/V2__indexes.sql`
 - `src/main/resources/db/migrations/V3__favorites.sql`
 - `src/main/resources/db/migrations/V4__source_posts.sql`
+- `src/main/resources/db/migrations/V5__cloud_uuids_and_auth.sql`
 
 ### Entity-Relationship Diagram (SQLite)
 
@@ -37,6 +38,8 @@ erDiagram
         TEXT password_hash
         TEXT display_name
         TEXT role
+        TEXT cloud_auth_id UK
+        TEXT email UK
         TEXT created_at
     }
 
@@ -49,6 +52,7 @@ erDiagram
         TEXT address_notes
         REAL latitude
         REAL longitude
+        TEXT cloud_id UK
     }
 
     restrooms {
@@ -70,6 +74,7 @@ erDiagram
         TEXT verification_status
         TEXT last_verified_at
         INTEGER created_by FK
+        TEXT cloud_id UK
         TEXT created_at
         TEXT updated_at
     }
@@ -125,6 +130,12 @@ erDiagram
         TEXT summary
         TEXT created_at
     }
+
+    sync_state {
+        TEXT key PK
+        TEXT value
+        TEXT updated_at
+    }
 ```
 
 ### SQLite Table Definitions
@@ -133,11 +144,13 @@ erDiagram
 Tracks applied SQLite migration scripts.
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
-| `version` | `TEXT` | `PRIMARY KEY` | Migration ID (`V1__init`, `V2__indexes`, `V3__favorites`) |
+| `version` | `TEXT` | `PRIMARY KEY` | Migration ID (`V1__init`, `V2__indexes`, `V3__favorites`, `V4__source_posts`, `V5__cloud_uuids_and_auth`) |
 | `applied_at` | `TEXT` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | ISO-8601 application timestamp |
 
 #### `users`
-Local user accounts (PBKDF2-HMAC-SHA256 salted password hashes).
+Local user accounts (PBKDF2-HMAC-SHA256 salted password hashes) plus cached links to unified Supabase Auth accounts (`V5__cloud_uuids_and_auth.sql`).
+- **Partial Unique Indexes:** `idx_users_cloud_auth_id (cloud_auth_id) WHERE cloud_auth_id IS NOT NULL`, `idx_users_email (email) WHERE email IS NOT NULL`
+
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Unique user ID |
@@ -145,12 +158,14 @@ Local user accounts (PBKDF2-HMAC-SHA256 salted password hashes).
 | `password_hash` | `TEXT` | `NOT NULL` | `base64(salt):base64(hash)` |
 | `display_name` | `TEXT` | `NOT NULL` | Display name shown in UI & reviews |
 | `role` | `TEXT` | `CHECK (IN 'VIEWER','CONTRIBUTOR','MODERATOR','ADMIN')` | Access tier (`VIEWER` = Guest, `CONTRIBUTOR` = Member) |
+| `cloud_auth_id` | `TEXT` | Nullable, partial `UNIQUE` (`V5`) | Linked Supabase `auth.users.id` UUID |
+| `email` | `TEXT` | Nullable, partial `UNIQUE` (`V5`) | Linked Supabase Auth email address |
 | `created_at` | `TEXT` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | Creation timestamp |
 
 #### `venues`
 Parent establishments (malls, expressway stops, cafes, campuses, terminals).
 - **Unique Constraint:** `UNIQUE(name, city_municipality)`
-- **Index:** `idx_venues_city (city_municipality, province_region)`
+- **Indexes:** `idx_venues_city (city_municipality, province_region)`, `idx_venues_cloud_id (cloud_id) WHERE cloud_id IS NOT NULL`
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
@@ -158,13 +173,14 @@ Parent establishments (malls, expressway stops, cafes, campuses, terminals).
 | `name` | `TEXT` | `NOT NULL` | Establishment name (e.g., `SM Megamall`) |
 | `category` | `TEXT` | `NOT NULL` | `MALL`, `CAFE`, `EXPRESSWAY`, `CAMPUS`, `HOTEL`, `TERMINAL`, `PUBLIC`, `OTHER` |
 | `city_municipality` | `TEXT` | `NOT NULL` | City or municipality |
-| `province_region` | `TEXT` | `NOT NULL` | Province or region (e.g., `Metro Manila`) |
+| `province_region` | `TEXT` | `NOT NULL` | Province or region (e.g., `Metro Manila`, `Batangas`) |
 | `address_notes` | `TEXT` | Nullable | Optional street/highway reference |
-| `latitude` / `longitude` | `REAL` | Nullable | Optional GPS coordinates |
+| `latitude` / `longitude` | `REAL` | Nullable | Optional verified Philippine GPS coordinates |
+| `cloud_id` | `TEXT` | Nullable, partial `UNIQUE` (`V5`) | Deterministic Supabase `public.venues.id` UUID for fast batched sync |
 
 #### `restrooms`
 Individual comfort rooms inside a venue.
-- **Indexes:** `idx_restrooms_venue (venue_id)`, `idx_restrooms_status (verification_status, bidet_status)`
+- **Indexes:** `idx_restrooms_venue (venue_id)`, `idx_restrooms_status (verification_status, bidet_status)`, `idx_restrooms_cloud_id (cloud_id) WHERE cloud_id IS NOT NULL`
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
@@ -186,6 +202,7 @@ Individual comfort rooms inside a venue.
 | `verification_status` | `TEXT` | `CHECK (IN 'PENDING','VERIFIED','NEEDS_RECHECK','ARCHIVED')` | Freshness/verification state |
 | `last_verified_at` | `TEXT` | Nullable | Refreshed on approval or `"Still Working ✓"` check-in (180-day sweep threshold) |
 | `created_by` | `INTEGER` | `REFERENCES users(id)` | Submitting user |
+| `cloud_id` | `TEXT` | Nullable, partial `UNIQUE` (`V5`) | Deterministic Supabase `public.restrooms.id` UUID for fast batched sync |
 | `created_at` / `updated_at` | `TEXT` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | Audit timestamps |
 
 #### `reviews`
@@ -262,6 +279,14 @@ System and member activity trail.
 | `summary` | `TEXT` | Nullable | Human-readable summary |
 | `created_at` | `TEXT` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | Event timestamp |
 
+#### `sync_state`
+Key-value metadata store for sync checkpoints (`V5__cloud_uuids_and_auth.sql`).
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `key` | `TEXT` | `PRIMARY KEY` | Sync metadata key |
+| `value` | `TEXT` | `NOT NULL` | Stored value |
+| `updated_at` | `TEXT` | `NOT NULL` | ISO-8601 update timestamp |
+
 ---
 
 ## 2. Supabase PostgreSQL Cloud Schema (`public.*`)
@@ -269,17 +294,30 @@ System and member activity trail.
 Migrations located in `supabase/migrations/`:
 - `supabase/migrations/001_maybidetba_schema.sql` — Core normalized ingestion tables (`venues`, `restrooms`, `source_posts`), triggers, indexes, and read-only RLS.
 - `supabase/migrations/002_desktop_full_sync.sql` — Desktop metadata extensions + `reviews`, `status_reports`, `user_favorites`, `audit_logs`, and full-sync desktop RLS policies.
+- `supabase/migrations/003_supabase_auth_and_rls.sql` — Unified Supabase Auth `profiles` table + `handle_new_auth_user()` auto-provisioning trigger, optional `auth_user_id` ownership columns & indexes on `restrooms`, `reviews`, `status_reports`, and `user_favorites`, ownership-aware `DELETE` RLS policies (`auth.uid() = auth_user_id`), and an optional strict-auth production lockdown SQL block.
 
 ### Entity-Relationship Diagram (Supabase PostgreSQL)
 
 ```mermaid
 erDiagram
+    profiles ||--o{ restrooms : "auth_user_id"
+    profiles ||--o{ reviews : "auth_user_id"
+    profiles ||--o{ status_reports : "auth_user_id"
+    profiles ||--o{ user_favorites : "auth_user_id"
+
     venues ||--o{ restrooms : "venue_id"
     restrooms ||--o{ source_posts : "restroom_id"
     restrooms ||--o{ reviews : "restroom_id"
     restrooms ||--o{ status_reports : "restroom_id"
     restrooms ||--o{ user_favorites : "restroom_id"
-    restrooms ||--o{ source_posts : "restroom_id"
+
+    profiles {
+        uuid id PK
+        text username UK
+        text display_name
+        timestamptz created_at
+        timestamptz updated_at
+    }
 
     venues {
         uuid id PK
@@ -317,6 +355,7 @@ erDiagram
         boolean has_aircon
         boolean is_pwd_accessible
         text verification_status
+        uuid auth_user_id FK
         timestamptz last_verified_at
         timestamptz last_reported_at
         timestamptz created_at
@@ -339,6 +378,7 @@ erDiagram
         uuid id PK
         text review_key UK
         uuid restroom_id FK
+        uuid auth_user_id FK
         text reviewer_username
         text reviewer_name
         integer water_pressure_rating
@@ -354,6 +394,7 @@ erDiagram
         uuid id PK
         text report_key UK
         uuid restroom_id FK
+        uuid auth_user_id FK
         text reporter_username
         text reporter_name
         text issue_type
@@ -365,6 +406,7 @@ erDiagram
     user_favorites {
         text username PK
         uuid restroom_id PK,FK
+        uuid auth_user_id FK
         timestamptz created_at
     }
 
@@ -380,32 +422,37 @@ erDiagram
     }
 ```
 
-### Unique Idempotency Keys (Supabase Upserts)
+### Unique Idempotency Keys (Supabase Batched Upserts)
 
 | Table | Unique / Conflict Key | Purpose |
 | :--- | :--- | :--- |
+| `public.profiles` | `id` (`auth.users.id`) | Auto-provisioned unified Member profile across Desktop & Mobile PWA |
 | `public.venues` | `canonical_key` | Deterministic lowercase slug (`venue_name + branch + city`) |
 | `public.restrooms` | `(venue_id, location_detail, gender_access)` | Prevents duplicate restroom rows while preserving multi-dated reports |
 | `public.source_posts` | `post_hash` | SHA-256 of normalized source URL + raw text for exact provenance |
 | `public.reviews` | `review_key` | SHA-256 of `(restroom_id \| reviewer \| visited_date \| field_notes)` |
 | `public.status_reports` | `report_key` | SHA-256 of `(restroom_id \| reporter \| issue_type \| details)` |
 | `public.user_favorites` | `(username, restroom_id)` | Composite primary key per Member account |
-| `public.audit_logs` | `log_key` | SHA-256 of actor + action + target + summary + timestamp |
+| `public.audit_logs` | `log_key` | SHA-256 of actor + action + target + summary + timestamp (inserted with `resolution=ignore-duplicates`) |
 
 ### Triggers & Indexes (PostgreSQL)
 - **Auto-timestamp triggers:** `trg_venues_set_updated_at` and `trg_restrooms_set_updated_at` invoke `public.set_updated_at()` before updates.
+- **Auth profile provisioning trigger (`003`):** `on_auth_user_created` invokes `public.handle_new_auth_user()` on `auth.users` insert to create/update `public.profiles`.
 - **Indexes:**
   - `idx_venues_city` on `public.venues (city)`
   - `idx_restrooms_venue_id` on `public.restrooms (venue_id)`
   - `idx_restrooms_bidet_status` on `public.restrooms (bidet_status)`
   - `idx_source_posts_restroom_id` on `public.source_posts (restroom_id)`
   - `idx_source_posts_review` partial index on `public.source_posts (needs_manual_review) WHERE needs_manual_review = true`
-  - `idx_reviews_restroom_id`, `idx_status_reports_restroom_id`, `idx_status_reports_status`, `idx_user_favorites_username`, `idx_audit_logs_created_at`
+  - `idx_reviews_restroom_id`, `idx_reviews_auth_user_id`, `idx_status_reports_restroom_id`, `idx_status_reports_status`, `idx_status_reports_auth_user_id`, `idx_user_favorites_username`, `idx_user_favorites_auth_user_id`, `idx_audit_logs_created_at`
 
-### Row Level Security (RLS) & API Key Hygiene
-- **RLS is enabled on every table** in `public`.
-- **Desktop Client (`SupabaseSyncService`):** Strictly uses `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) passed in the `apikey` header (rejects `sb_secret_...`).
-- **Python Ingestion / Bulk Migration (`pipeline/seed_supabase.py`, `pipeline/push_sqlite_to_supabase.py`):** Uses `SUPABASE_SECRET_KEY` (`sb_secret_...`, bypasses RLS) loaded strictly from local `.env` / environment variables.
+### Row Level Security (RLS), Batched Sync & API Key Hygiene
+- **RLS is enabled on all 8 tables** in `public` (`venues`, `restrooms`, `source_posts`, `reviews`, `status_reports`, `user_favorites`, `audit_logs`, `profiles`).
+- **Desktop Client (`SupabaseSyncService` & `SupabaseAuthService`) & Mobile Web PWA (`web/supabaseClient.js`):**
+  - Strictly accept only `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) in `apikey` and reject `sb_secret_...` / `service_role`.
+  - When signed in via **Supabase Auth** (Email/Password or passwordless Magic Link `/auth/v1/otp`), attach `Authorization: Bearer <user_jwt>` and `auth_user_id` on new writes, enabling ownership-enforced `DELETE` (`auth.uid() = auth_user_id`) on a member's own reviews and status flags.
+  - Desktop `fullSync()` uses deterministic `cloud_id` UUID lookups and **batched PostgREST array upserts** (chunks of 100 rows) with consistent key sets to avoid `PGRST102`.
+- **Python Ingestion & Geocoding (`pipeline/ingest_verified_batch.py`, `pipeline/seed_supabase.py`, `pipeline/geocode_venues.py`, `pipeline/push_sqlite_to_supabase.py`):** Uses `SUPABASE_SECRET_KEY` (`sb_secret_...`, bypasses RLS) loaded strictly from local `.env` / environment variables — never bundled into Desktop or Web clients.
 
 ---
 
