@@ -8,14 +8,25 @@ Reproducible data ingestion pipeline from public posts on `https://www.facebook.
    ```powershell
    python -m pip install -r pipeline/requirements.txt
    ```
-2. Apply the Supabase PostgreSQL schema & RLS migration in your Supabase SQL Editor or CLI:
+2. Apply both Supabase PostgreSQL schema & RLS migrations in your Supabase SQL Editor or CLI:
    - `supabase/migrations/001_maybidetba_schema.sql`
+   - `supabase/migrations/002_desktop_full_sync.sql`
 3. Copy `.env.example` to `.env` (never commit `.env`) and fill in:
    - `SUPABASE_URL`
    - `SUPABASE_SECRET_KEY` (`sb_secret_...` — **ingestion scripts only**)
-   - `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` — **client/desktop app read-only queries only**)
+   - `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` — **client/desktop/PWA access enforced by RLS**)
 
 ## Running the Pipeline
+
+### One-Command Activation & SQLite Sync
+To verify your Supabase schema, push local SQLite data (`data/maybidetba.db`), and ingest any raw dumps in `./data/raw/`:
+```powershell
+.\scripts\activate_live.ps1
+```
+Or push local SQLite records directly:
+```powershell
+python -m pipeline.push_sqlite_to_supabase
+```
 
 ### End-to-End Orchestrator
 ```powershell

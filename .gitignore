@@ -8,10 +8,11 @@ target/
 *.ipr
 out/
 
-# Runtime SQLite database files (auto-created on startup)
+# Runtime SQLite database files & uploaded photos (auto-created at runtime)
 data/*.db
 data/*.db-shm
 data/*.db-wal
+data/photos/
 
 # Logs and OS files
 *.log
