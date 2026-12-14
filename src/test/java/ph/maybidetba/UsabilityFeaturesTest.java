@@ -12,6 +12,7 @@ import ph.maybidetba.model.User;
 import ph.maybidetba.model.Venue;
 import ph.maybidetba.model.VerificationStatus;
 import ph.maybidetba.service.SupabaseSyncService;
+import ph.maybidetba.util.RestroomMapPane;
 import ph.maybidetba.util.VerdictFormatter;
 
 import java.nio.file.Path;
@@ -82,6 +83,14 @@ class UsabilityFeaturesTest {
         assertTrue(verdict.contains("Free"));
         assertTrue(verdict.contains("PWD"));
         assertTrue(verdict.contains("Tissue"));
+
+        // 6. Decluttered middot amenity summary & map pin tier classification
+        String amenityLine = RestroomMapPane.formatAmenityMiddotSummary(checkedIn);
+        assertTrue(amenityLine.contains("Free"));
+        assertTrue(amenityLine.contains("PWD"));
+        assertTrue(amenityLine.contains("Tissue"));
+        assertTrue(amenityLine.contains("•"));
+        assertEquals("working", RestroomMapPane.classifyPinTier(checkedIn));
     }
 
     @Test

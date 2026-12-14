@@ -377,6 +377,9 @@ public class MainShellController {
                 getClass().getResource("/css/base.css").toExternalForm()
         );
         updateThemeToggleButton(nextDark);
+        for (ViewController vc : controllerCache.values()) {
+            vc.onThemeChanged(nextDark);
+        }
     }
 
     @FXML

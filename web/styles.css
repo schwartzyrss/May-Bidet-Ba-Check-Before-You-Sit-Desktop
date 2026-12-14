@@ -431,6 +431,47 @@ html, body {
 .pill-red { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
 .pill-slate { background: var(--neutral-bg); border-color: var(--neutral-border); color: var(--neutral-text); }
 
+.amenity-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.amenity-meta-line .meta-fee-free {
+  color: var(--ok-text);
+  font-weight: 700;
+}
+
+.amenity-meta-line .meta-fee-paid {
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+.amenity-meta-line .meta-dot {
+  color: var(--text-muted);
+  opacity: 0.65;
+  user-select: none;
+}
+
+.amenity-meta-line .meta-muted {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.amenity-meta-line .meta-verified {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.amenity-meta-line .meta-pending {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
 .amenity-chip {
   padding: 2px 7px;
   border-radius: 4px;
@@ -518,6 +559,251 @@ html, body {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.finder-meta-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- List | Map View Toggle ---------- */
+
+.view-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.view-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 30px;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.view-mode-btn:hover {
+  color: var(--text-primary);
+}
+
+.view-mode-btn.active {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+/* ---------- Interactive Map View (Dark/Light Cohesive) ---------- */
+
+.map-view-wrap {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-toolbar-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  background: var(--bg-muted-surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.map-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legend-dot.dot-elite {
+  background: #14B8A6;
+  outline: 2px solid #FACC15;
+}
+
+.legend-dot.dot-working { background: #0D9488; }
+.legend-dot.dot-caution { background: #F59E0B; }
+.legend-dot.dot-alert { background: #F43F5E; }
+
+.map-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-map-fit {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  min-height: 28px;
+}
+
+.map-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(420px, 60vh, 620px);
+  background: var(--bg-app);
+}
+
+.map-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.map-offline-notice {
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 20px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.mbb-pin-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.mbb-pin {
+  display: grid;
+  place-items: center;
+  transition: transform 0.14s ease;
+  cursor: pointer;
+}
+
+.mbb-pin:hover {
+  transform: scale(1.16) translateY(-2px);
+}
+
+.mbb-pin-selected {
+  transform: scale(1.25) translateY(-3px);
+}
+
+.mbb-user-dot-wrap {
+  background: transparent;
+  border: none;
+}
+
+.mbb-user-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #38BDF8;
+  border: 2.5px solid #FFFFFF;
+}
+
+/* Floating Compact Preview Card on Map */
+.map-preview-card {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 650;
+  max-width: 480px;
+  margin: 0 auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--ok-stripe);
+  border-radius: 8px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.map-preview-card.stripe-ok { border-left-color: var(--ok-stripe); }
+.map-preview-card.stripe-warn { border-left-color: var(--warn-stripe); }
+.map-preview-card.stripe-danger { border-left-color: var(--danger-stripe); }
+
+.map-preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.map-preview-close {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text-muted);
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.map-preview-close:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+/* Dark-mode Leaflet controls polish */
+[data-theme="dark"] .leaflet-container {
+  background: #0B1120;
+}
+
+[data-theme="dark"] .leaflet-bar a {
+  background-color: #111827;
+  color: #F8FAFC;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .leaflet-bar a:hover {
+  background-color: #1E293B;
+}
+
+[data-theme="dark"] .leaflet-control-attribution {
+  background: rgba(11, 17, 32, 0.82);
+  color: #94A3B8;
+}
+
+[data-theme="dark"] .leaflet-control-attribution a {
+  color: #5EEAD4;
 }
 
 .btn-export-pdf {

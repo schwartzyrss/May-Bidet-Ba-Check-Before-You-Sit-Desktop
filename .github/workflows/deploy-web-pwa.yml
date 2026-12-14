@@ -36,6 +36,7 @@ jobs:
         run: |
           node --check web/supabaseClient.js
           node --check web/pdfGuide.js
+          node --check web/mapView.js
           node --check web/app.js
           node --check web/sw.js
           node --test web/tests/pwa.test.mjs

@@ -2,8 +2,8 @@
 
 A cross-platform public restroom & bidet finder for the Philippines — featuring a **Java 21 + JavaFX 21 Desktop App**, an installable **Mobile-First Web PWA**, a **Supabase (PostgreSQL) cloud backend** with offline-first SQLite caching, and a **verified Facebook post ingestion pipeline**.
 
-> **Live Responsive Web PWA (`v12`):** https://schwartzyrss.github.io/May-Bidet-Ba-Check-Before-You-Sit-Desktop/  
-> **Windows Desktop Downloads (`v1.1.2`):** [GitHub Releases](https://github.com/schwartzyrss/May-Bidet-Ba-Check-Before-You-Sit-Desktop/releases/tag/v1.1.2) (self-contained Windows x64 `.exe` + bundled Java 21 runtime — no Java installation required)
+> **Live Responsive Web PWA (`v13`):** https://schwartzyrss.github.io/May-Bidet-Ba-Check-Before-You-Sit-Desktop/  
+> **Windows Desktop Downloads (`v1.1.3`):** [GitHub Releases](https://github.com/schwartzyrss/May-Bidet-Ba-Check-Before-You-Sit-Desktop/releases/tag/v1.1.3) (self-contained Windows x64 `.exe` + bundled Java 21 runtime — no Java installation required)
 
 ---
 
@@ -11,8 +11,8 @@ A cross-platform public restroom & bidet finder for the Philippines — featurin
 
 | Component | Stack | Location | Deployment |
 | :--- | :--- | :--- | :--- |
-| **Desktop App (`v1.1.2`)** | Java 21, JavaFX 21, SQLite (`sqlite-jdbc`), OpenPDF | [`src/`](src/), [`pom.xml`](pom.xml) | Self-contained Windows x64 `jpackage` bundle (`May Bidet Ba.exe` + portable ZIP) via GitHub Releases |
-| **Responsive Web PWA (`v12`)** | Vanilla JS (ES Modules), Service Worker, Web App Manifest | [`web/`](web/) | Auto-tested & deployed to **GitHub Pages** via [`.github/workflows/deploy-web-pwa.yml`](.github/workflows/deploy-web-pwa.yml) (also Vercel-ready via [`vercel.json`](vercel.json)) |
+| **Desktop App (`v1.1.3`)** | Java 21, JavaFX 21, SQLite (`sqlite-jdbc`), OpenPDF | [`src/`](src/), [`pom.xml`](pom.xml) | Self-contained Windows x64 `jpackage` bundle (`May Bidet Ba.exe` + portable ZIP) via GitHub Releases |
+| **Responsive Web PWA (`v13`)** | Vanilla JS (ES Modules), Leaflet, Service Worker, Web App Manifest | [`web/`](web/) | Auto-tested & deployed to **GitHub Pages** via [`.github/workflows/deploy-web-pwa.yml`](.github/workflows/deploy-web-pwa.yml) (also Vercel-ready via [`vercel.json`](vercel.json)) |
 | **Cloud Database & Auth** | Supabase (PostgreSQL + PostgREST + Supabase Auth + RLS) | [`supabase/migrations/`](supabase/migrations/) | Live 8-table schema (`venues`, `restrooms`, `source_posts`, `reviews`, `status_reports`, `user_favorites`, `audit_logs`, `profiles`) — see [`SCHEMA.md`](SCHEMA.md) |
 | **Data & Geocoding Pipeline** | Python 3.11+ | [`pipeline/`](pipeline/) | Verified Facebook photo-batch ingester + OpenStreetMap Nominatim Philippine geocoder |
 
@@ -81,19 +81,19 @@ For verified batch ingestion (`ingest_verified_batch.py`) and Philippine venue g
 ## Packaging & Deployment
 
 ### Build Standalone Windows Desktop App (Local)
-Reads the version dynamically from `pom.xml` (`1.1.2`) and packages a native `May Bidet Ba.exe`, bundled Java runtime, pre-seeded SQLite snapshot, and publishable-only `.env` into `./dist-desktop/MayBidetBa-Desktop-1.1.2-Windows-x64.zip`:
+Reads the version dynamically from `pom.xml` (`1.1.3`) and packages a native `May Bidet Ba.exe`, bundled Java runtime, pre-seeded SQLite snapshot, and publishable-only `.env` into `./dist-desktop/MayBidetBa-Desktop-1.1.3-Windows-x64.zip`:
 ```powershell
 .\scripts\package_desktop.ps1
 ```
 
 ### Automated Releases & CI/CD
-- **Desktop Windows Release ([`.github/workflows/release-desktop.yml`](.github/workflows/release-desktop.yml)):** Push a version tag (e.g. `git tag v1.1.2 && git push origin v1.1.2`) or trigger manually via **Actions -> Build & Release Windows Desktop App** to run all 31 Maven JUnit 5 tests, build the `jpackage` Windows x64 ZIP, and publish it to GitHub Releases.
+- **Desktop Windows Release ([`.github/workflows/release-desktop.yml`](.github/workflows/release-desktop.yml)):** Push a version tag (e.g. `git tag v1.1.3 && git push origin v1.1.3`) or trigger manually via **Actions -> Build & Release Windows Desktop App** to run all 31 Maven JUnit 5 tests, build the `jpackage` Windows x64 ZIP, and publish it to GitHub Releases.
 - **Mobile PWA on GitHub Pages ([`.github/workflows/deploy-web-pwa.yml`](.github/workflows/deploy-web-pwa.yml)):** Automatically runs syntax checks + `node --test web/tests/pwa.test.mjs` and deploys `./web` on every push to `main` touching `web/**`.
 - **Mobile PWA on Vercel ([`vercel.json`](vercel.json)):** Builds `./web` into `./dist-web` via `node scripts/build_vercel_web.mjs` (optionally injecting `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from Vercel environment variables).
 
 ---
 
-## Running Tests (49 Automated Tests)
+## Running Tests (50 Automated Tests)
 
 ### Desktop App (31 JUnit 5 Tests)
 ```powershell
@@ -106,7 +106,7 @@ mvn test
 python -m unittest discover -s pipeline/tests -v
 ```
 
-### Mobile Web PWA (8 Node.js Unit Tests)
+### Mobile Web PWA (9 Node.js Unit Tests)
 ```powershell
 node --test web/tests/pwa.test.mjs
 ```

@@ -7,4 +7,5 @@ public interface ViewController {
     default void onShow() {}
     default void focusSearch() {}
     default boolean handleEscape() { return false; }
+    default void onThemeChanged(boolean isDark) {}
 }

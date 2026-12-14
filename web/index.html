@@ -13,7 +13,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="./styles.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 </head>
 <body>
   <!-- Responsive Theme-Cohesive Sticky Header -->
@@ -106,19 +108,63 @@
             <span id="resultCount" class="muted-text" style="font-weight:700;">0 restrooms found</span>
             <span id="gpsStatus" class="muted-text"></span>
           </div>
-          <button id="btnExportPdf" class="btn btn-secondary btn-export-pdf" type="button" title="Download filtered restrooms as a printable PDF guide">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <path d="M12 18v-6"/>
-              <path d="m9 15 3 3 3-3"/>
-            </svg>
-            <span>Export PDF Guide</span>
-          </button>
+          <div class="finder-meta-actions">
+            <div class="view-mode-toggle" role="tablist" aria-label="Switch between List and Map view">
+              <button id="btnViewList" class="view-mode-btn active" type="button" role="tab" aria-selected="true" data-finder-mode="list">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                  <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                </svg>
+                <span>List</span>
+              </button>
+              <button id="btnViewMap" class="view-mode-btn" type="button" role="tab" aria-selected="false" data-finder-mode="map">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/>
+                  <line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>
+                </svg>
+                <span>Map</span>
+              </button>
+            </div>
+            <button id="btnExportPdf" class="btn btn-secondary btn-export-pdf" type="button" title="Download filtered restrooms as a printable PDF guide">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <path d="M12 18v-6"/>
+                <path d="m9 15 3 3 3-3"/>
+              </svg>
+              <span>PDF Guide</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div id="cardsList" style="display:flex; flex-direction:column; gap:14px;"></div>
+      <!-- Interactive Map View Panel (synced with active filters) -->
+      <div id="mapViewWrap" class="map-view-wrap hidden" aria-label="Interactive Restroom Map">
+        <div class="map-toolbar-bar">
+          <div class="map-legend">
+            <span class="map-legend-item"><span class="legend-dot dot-elite"></span>Elite</span>
+            <span class="map-legend-item"><span class="legend-dot dot-working"></span>Working</span>
+            <span class="map-legend-item"><span class="legend-dot dot-caution"></span>Weak/Pay</span>
+            <span class="map-legend-item"><span class="legend-dot dot-alert"></span>Broken/No</span>
+          </div>
+          <div class="map-toolbar-right">
+            <span id="mapPinStats" class="muted-text" style="font-size:11.5px; font-weight:600;"></span>
+            <button id="btnMapFitAll" class="btn btn-secondary btn-map-fit" type="button">Fit Pins</button>
+          </div>
+        </div>
+
+        <div class="map-stage">
+          <div id="restroomMapCanvas" class="map-canvas"></div>
+          <div id="mapOfflineNotice" class="map-offline-notice hidden">
+            <strong>Map tiles unavailable offline</strong>
+            <span class="muted-text">Reconnect to load interactive map pins, or switch back to List View.</span>
+          </div>
+          <!-- Floating Compact Preview Card on Pin Tap -->
+          <div id="mapPreviewCard" class="map-preview-card hidden" role="region" aria-label="Selected restroom preview"></div>
+        </div>
+      </div>
+
+      <div id="cardsList" style="display:flex; flex-direction:column; gap:12px;"></div>
     </section>
 
     <!-- ==================== VIEW 2: RESTROOM DETAIL ==================== -->

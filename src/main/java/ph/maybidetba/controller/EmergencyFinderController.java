@@ -5,8 +5,10 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -17,14 +19,18 @@ import javafx.scene.layout.VBox;
 import ph.maybidetba.AppContext;
 import ph.maybidetba.model.Restroom;
 import ph.maybidetba.model.User;
+import ph.maybidetba.model.Venue;
+import ph.maybidetba.util.RestroomMapPane;
 import ph.maybidetba.util.UiIcons;
 import ph.maybidetba.util.VerdictFormatter;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class EmergencyFinderController implements ViewController {
@@ -41,6 +47,8 @@ public class EmergencyFinderController implements ViewController {
     @FXML private Button clearSearchBtn;
     @FXML private ComboBox<String> cityCombo;
     @FXML private ComboBox<String> sortCombo;
+    @FXML private ToggleButton listViewToggle;
+    @FXML private ToggleButton mapViewToggle;
     @FXML private Label resultCountLabel;
 
     @FXML private ToggleButton workingBidetToggle;
@@ -48,12 +56,17 @@ public class EmergencyFinderController implements ViewController {
     @FXML private ToggleButton freeToggle;
     @FXML private ToggleButton pwdToggle;
     @FXML private ToggleButton tissueToggle;
+    @FXML private ScrollPane listScrollPane;
     @FXML private VBox cardsContainer;
+    @FXML private StackPane mapViewContainer;
 
     private AppContext context;
     private MainShellController shell;
     private boolean updatingCities = false;
     private Set<Long> favoriteIds = new HashSet<>();
+    private Map<Long, Venue> venueById = new HashMap<>();
+    private List<Restroom> lastFilteredResults = List.of();
+    private RestroomMapPane mapPane;
 
     @Override
     public void init(AppContext context, MainShellController shell) {
@@ -66,6 +79,21 @@ public class EmergencyFinderController implements ViewController {
         freeToggle.setGraphic(UiIcons.icon(UiIcons.FREE_TAG, 13, "chip-icon"));
         pwdToggle.setGraphic(UiIcons.icon(UiIcons.ACCESSIBLE, 13, "chip-icon"));
         tissueToggle.setGraphic(UiIcons.icon(UiIcons.TISSUE, 13, "chip-icon"));
+
+        ToggleGroup viewModeGroup = new ToggleGroup();
+        listViewToggle.setToggleGroup(viewModeGroup);
+        mapViewToggle.setToggleGroup(viewModeGroup);
+        viewModeGroup.selectedToggleProperty().addListener((obs, oldT, newT) -> {
+            if (newT == null) {
+                if (oldT != null) oldT.setSelected(true);
+                return;
+            }
+            applyViewMode(newT == mapViewToggle);
+        });
+
+        mapPane = new RestroomMapPane(r -> shell.openRestroomDetail(r.id()));
+        mapPane.setDarkTheme(context.getSessionContext().isDarkTheme());
+        mapViewContainer.getChildren().setAll(mapPane);
 
         cityCombo.getItems().setAll(ALL_CITIES);
         cityCombo.getSelectionModel().select(ALL_CITIES);
@@ -114,8 +142,41 @@ public class EmergencyFinderController implements ViewController {
             favoritesToggle.setSelected(false);
         }
         loadCities();
+        loadVenuesIndex();
         loadFavorites();
+        if (mapPane != null) {
+            mapPane.setDarkTheme(context.getSessionContext().isDarkTheme());
+        }
         refresh();
+    }
+
+    @Override
+    public void onThemeChanged(boolean isDark) {
+        if (mapPane != null) {
+            mapPane.setDarkTheme(isDark);
+        }
+    }
+
+    private void loadVenuesIndex() {
+        try {
+            Map<Long, Venue> map = new HashMap<>();
+            for (Venue v : context.getRestroomService().findAllVenues()) {
+                map.put(v.id(), v);
+            }
+            this.venueById = map;
+        } catch (SQLException ignored) {
+        }
+    }
+
+    private void applyViewMode(boolean showMap) {
+        listScrollPane.setVisible(!showMap);
+        listScrollPane.setManaged(!showMap);
+        mapViewContainer.setVisible(showMap);
+        mapViewContainer.setManaged(showMap);
+        if (showMap && mapPane != null) {
+            mapPane.setDarkTheme(context.getSessionContext().isDarkTheme());
+            mapPane.updateRestrooms(lastFilteredResults, venueById, true);
+        }
     }
 
     @Override
@@ -209,7 +270,12 @@ public class EmergencyFinderController implements ViewController {
                 filtered.add(r);
             }
 
-            renderCards(applySort(filtered));
+            List<Restroom> sorted = applySort(filtered);
+            lastFilteredResults = sorted;
+            renderCards(sorted);
+            if (mapViewToggle.isSelected() && mapPane != null) {
+                mapPane.updateRestrooms(sorted, venueById, true);
+            }
         } catch (SQLException e) {
             shell.setStatus("Failed to load emergency results: " + e.getMessage());
         }
@@ -301,9 +367,13 @@ public class EmergencyFinderController implements ViewController {
         wingFloorLabel.setWrapText(true);
         line1.getChildren().addAll(venueLabel, wingFloorLabel);
 
-        // Line 2: Flat Map Pin + City, Province · Uppercase Category Tag · Fee · Gender Access
-        HBox line2 = new HBox(7);
+        // Line 2: Primary High-Contrast Bidet Status Pill + Clean Location Context (max 2 visual anchors w/ Score Block)
+        HBox line2 = new HBox(8);
         line2.setAlignment(Pos.CENTER_LEFT);
+
+        Label bidetTag = new Label(r.bidetStatus().getLabel());
+        bidetTag.getStyleClass().addAll("pill", UiIcons.pillClassForBidet(r.bidetStatus()));
+
         Label cityProvLabel = new Label(r.venueCity() + ", " + r.venueProvince());
         cityProvLabel.getStyleClass().add("text-muted");
         cityProvLabel.setGraphic(UiIcons.icon(UiIcons.MAP_PIN, 12, "card-meta-icon"));
@@ -312,46 +382,20 @@ public class EmergencyFinderController implements ViewController {
         Label categoryTag = new Label(formatCategoryUpper(r.venueCategory()));
         categoryTag.getStyleClass().add("card-category-tag");
 
-        String feeGender = (r.isFree() ? "Free" : String.format("PHP %.0f", r.accessFeePhp()))
-                + "  ·  " + r.genderAccess().getLabel();
-        Label feeGenderLabel = new Label(feeGender);
-        feeGenderLabel.getStyleClass().add("text-muted");
+        line2.getChildren().addAll(bidetTag, cityProvLabel, categoryTag);
 
-        line2.getChildren().addAll(cityProvLabel, categoryTag, feeGenderLabel);
+        // Line 3: Lightweight Plain-Text Secondary Amenities (middots, zero bordered micro-chips)
+        Label amenityMeta = new Label(RestroomMapPane.formatAmenityMiddotSummary(r));
+        amenityMeta.getStyleClass().add("amenity-meta-text");
+        amenityMeta.setWrapText(true);
 
-        // Line 3: Scannable Flat Micro-Tags (Bidet Status + Amenities + Review Count)
-        FlowPane amenityBar = new FlowPane(6, 5);
-        amenityBar.setAlignment(Pos.CENTER_LEFT);
+        centerCol.getChildren().addAll(line1, line2, amenityMeta);
 
-        Label bidetTag = new Label(r.bidetStatus().getLabel());
-        bidetTag.getStyleClass().addAll("pill", UiIcons.pillClassForBidet(r.bidetStatus()));
-        amenityBar.getChildren().add(bidetTag);
-
-        if (!r.isFree()) {
-            Label paidTag = new Label(String.format("PHP %.0f", r.accessFeePhp()));
-            paidTag.getStyleClass().addAll("amenity-chip", "amenity-chip-paid");
-            amenityBar.getChildren().add(paidTag);
-        }
-        if (r.pwdAccessible()) amenityBar.getChildren().add(amenityChip("PWD"));
-        if (r.hasTissue()) amenityBar.getChildren().add(amenityChip("Tissue"));
-        if (r.hasSoap()) amenityBar.getChildren().add(amenityChip("Soap"));
-        if (r.hasWorkingLock()) amenityBar.getChildren().add(amenityChip("Lock"));
-        if (r.hasAircon()) amenityBar.getChildren().add(amenityChip("AC"));
-
-        Label reviewChip = new Label(r.reviewCount() + (r.reviewCount() == 1 ? " review" : " reviews"));
-        reviewChip.getStyleClass().addAll("amenity-chip", "amenity-chip-muted");
-        amenityBar.getChildren().add(reviewChip);
-
-        centerCol.getChildren().addAll(line1, line2, amenityBar);
-
-        // ZONE 3 (Right): Aligned Semantic Status Tag + Calm Flat Outline Action Row
-        VBox rightCol = new VBox(10);
+        // ZONE 3 (Right): Calm Flat Outline Action Row (decluttered — verification status lives in metadata line)
+        VBox rightCol = new VBox(8);
         rightCol.getStyleClass().add("card-right-zone");
         rightCol.setAlignment(Pos.CENTER_RIGHT);
         rightCol.setMinWidth(Region.USE_PREF_SIZE);
-
-        Label statusPill = new Label(r.verificationStatus().getLabel());
-        statusPill.getStyleClass().addAll("pill", UiIcons.pillClassForVerification(r.verificationStatus()));
 
         HBox actionRow = new HBox(6);
         actionRow.setAlignment(Pos.CENTER_RIGHT);
@@ -390,7 +434,7 @@ public class EmergencyFinderController implements ViewController {
         });
 
         actionRow.getChildren().addAll(copyBtn, inspectBtn);
-        rightCol.getChildren().addAll(statusPill, actionRow);
+        rightCol.getChildren().add(actionRow);
 
         card.getChildren().addAll(scoreBlock, centerCol, rightCol);
         return card;
@@ -441,11 +485,5 @@ public class EmergencyFinderController implements ViewController {
         } catch (SQLException e) {
             shell.setStatus("Failed to update favorite: " + e.getMessage());
         }
-    }
-
-    private Label amenityChip(String text) {
-        Label lbl = new Label("✓ " + text);
-        lbl.getStyleClass().add("amenity-chip");
-        return lbl;
     }
 }

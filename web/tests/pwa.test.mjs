@@ -13,6 +13,7 @@ globalThis.window = { MAYBIDETBA_CONFIG: {} };
 
 const client = await import("../supabaseClient.js");
 const pdfGuide = await import("../pdfGuide.js");
+const mapView = await import("../mapView.js");
 
 test("slugify normalizes accents, symbols, and whitespace", () => {
   assert.equal(client.slugify("SM Megamall Mandaluyong"), "sm-megamall-mandaluyong");
@@ -354,4 +355,42 @@ test("buildRestroomGuidePdfBytes generates valid openable single- and multi-page
   assert.ok(emptyText.startsWith("%PDF-1.4\n"));
   assert.ok(emptyText.trimEnd().endsWith("%%EOF"));
   assert.ok(emptyText.includes("No restrooms matched the selected filters."));
+});
+
+test("mapView classifies pin tiers, filters mappable coordinates, and builds lightweight amenity metadata", () => {
+  const elite = mapView.getPinTier({ bidet_status: "WORKING", _metrics: { weighted: 4.85, badge: "Elite Throne" } });
+  assert.equal(elite.key, "elite");
+  assert.equal(elite.isElite, true);
+
+  const working = mapView.getPinTier({ bidet_status: "WORKING", _metrics: { weighted: 4.0, badge: "Bidet Approved" } });
+  assert.equal(working.key, "working");
+  assert.equal(working.isElite, false);
+
+  const caution = mapView.getPinTier({ bidet_status: "WEAK_PRESSURE" });
+  assert.equal(caution.key, "caution");
+
+  const alert = mapView.getPinTier({ bidet_status: "BROKEN" });
+  assert.equal(alert.key, "alert");
+
+  const { pinned, unpinnedCount } = mapView.filterMappableRestrooms([
+    { id: "1", latitude: 14.5847, longitude: 121.0567 },
+    { id: "2", latitude: null, longitude: null },
+    { id: "3", latitude: 0, longitude: 0 },
+    { id: "4", latitude: 13.7565, longitude: 121.0583 }
+  ]);
+  assert.equal(pinned.length, 2);
+  assert.equal(unpinnedCount, 2);
+
+  const meta = mapView.buildAmenityMetadata({
+    fee_php: 0,
+    is_pwd_accessible: true,
+    has_tissue: true,
+    has_soap: true,
+    has_working_lock: true,
+    has_aircon: false
+  }, 5);
+  assert.equal(meta.feeText, "Free");
+  assert.equal(meta.feeKind, "free");
+  assert.deepEqual(meta.items, ["PWD", "Tissue", "Soap", "Lock"]);
+  assert.equal(meta.reviewsText, "5 reviews");
 });

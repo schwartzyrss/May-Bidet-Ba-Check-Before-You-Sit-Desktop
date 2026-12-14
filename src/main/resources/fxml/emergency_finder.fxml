@@ -37,6 +37,11 @@
                 <ComboBox fx:id="sortCombo" prefWidth="150.0"/>
             </HBox>
 
+            <HBox styleClass="view-toggle-group" alignment="CENTER_LEFT">
+                <ToggleButton fx:id="listViewToggle" text="List" selected="true" styleClass="view-toggle-btn"/>
+                <ToggleButton fx:id="mapViewToggle" text="Map" styleClass="view-toggle-btn"/>
+            </HBox>
+
             <Label fx:id="resultCountLabel" text="0 restrooms" styleClass="result-count-pill"/>
         </HBox>
 
@@ -53,12 +58,16 @@
         </HBox>
     </VBox>
 
-    <!-- High-Scannability 3-Zone Flat Restroom Cards Feed (12px spacing) -->
-    <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="scroll-pane">
-        <VBox fx:id="cardsContainer" spacing="12.0">
-            <padding>
-                <Insets top="2" right="4" bottom="12" left="0"/>
-            </padding>
-        </VBox>
-    </ScrollPane>
+    <!-- Switchable List / Interactive Map Container (Synced Filters) -->
+    <StackPane VBox.vgrow="ALWAYS">
+        <ScrollPane fx:id="listScrollPane" fitToWidth="true" styleClass="scroll-pane">
+            <VBox fx:id="cardsContainer" spacing="12.0">
+                <padding>
+                    <Insets top="2" right="4" bottom="12" left="0"/>
+                </padding>
+            </VBox>
+        </ScrollPane>
+
+        <StackPane fx:id="mapViewContainer" visible="false" managed="false"/>
+    </StackPane>
 </VBox>

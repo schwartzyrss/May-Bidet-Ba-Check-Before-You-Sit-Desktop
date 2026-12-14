@@ -20,6 +20,7 @@ import {
   toggleFavoriteEntry
 } from "./supabaseClient.js";
 import { downloadRestroomGuidePdf } from "./pdfGuide.js";
+import { RestroomMapController, buildAmenityMetadata } from "./mapView.js";
 
 const EYE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const EYE_OFF_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
@@ -36,6 +37,7 @@ const state = {
   restrooms: [],
   mode: "DEMO",
   activeView: "viewFinder",
+  finderViewMode: "list", // "list" | "map"
   member: getActiveMember(),
   favorites: new Set(),
   userCoords: null,
@@ -196,6 +198,9 @@ function applyTheme(dark, persist = true) {
   if (metaTheme) {
     metaTheme.setAttribute("content", dark ? "#0B1120" : "#FFFFFF");
   }
+  if (mapController) {
+    mapController.setTheme(dark ? "dark" : "light");
+  }
 }
 
 function extractInitials(name) {
@@ -320,10 +325,129 @@ function getFilteredRestrooms() {
   return list;
 }
 
+function renderAmenityMetaLine(r, reviewCount, includeVerification = true) {
+  const meta = buildAmenityMetadata(r, reviewCount);
+  const parts = [];
+  parts.push(`<span class="${meta.feeKind === "free" ? "meta-fee-free" : "meta-fee-paid"}">${escapeHtml(meta.feeText)}</span>`);
+  for (const item of meta.items) {
+    parts.push(`<span>${escapeHtml(item)}</span>`);
+  }
+  parts.push(`<span class="meta-muted">${escapeHtml(meta.reviewsText)}</span>`);
+  if (includeVerification) {
+    const isVerified = r.verification_status === "VERIFIED";
+    const verText = isVerified ? "✓ Verified" : (r.verification_status || "Pending").replace("_", " ");
+    parts.push(`<span class="${isVerified ? "meta-verified" : "meta-pending"}">${escapeHtml(verText)}</span>`);
+  }
+  return `<div class="amenity-meta-line">${parts.join('<span class="meta-dot" aria-hidden="true">•</span>')}</div>`;
+}
+
+let mapController = null;
+let selectedMapRestroom = null;
+
+function ensureMapController() {
+  if (!mapController && $("restroomMapCanvas")) {
+    mapController = new RestroomMapController($("restroomMapCanvas"), {
+      onSelect: (restroom) => showMapPreviewCard(restroom),
+      onClearSelection: () => hideMapPreviewCard()
+    });
+  }
+  return mapController;
+}
+
+function hideMapPreviewCard() {
+  selectedMapRestroom = null;
+  const card = $("mapPreviewCard");
+  if (card) {
+    card.classList.add("hidden");
+    card.innerHTML = "";
+  }
+}
+
+function showMapPreviewCard(r) {
+  const card = $("mapPreviewCard");
+  if (!card || !r) return;
+  selectedMapRestroom = r;
+  const m = r._metrics || computeMetrics(r);
+  const wing = r.building_wing ? `${r.building_wing} · ` : "";
+  const floorPart = r.floor_level ? `${r.floor_level} (${r.landmark_hint})` : r.location_detail;
+  const scoreText = m.count > 0 ? `★ ${m.weighted.toFixed(2)} · ${m.badge}` : "Unrated";
+  const distPill = r._distKm != null ? `<span class="pill pill-slate">📍 ${r._distKm.toFixed(1)} km</span>` : "";
+
+  card.className = `map-preview-card ${bidetStripeClass(r.bidet_status)}`;
+  card.innerHTML = `
+    <div class="map-preview-head">
+      <div>
+        <h3 class="venue-title">${escapeHtml(r.venue_name)}</h3>
+        <p class="venue-sub">${escapeHtml(wing + floorPart)} · ${escapeHtml(r.city)}</p>
+      </div>
+      <button class="map-preview-close" type="button" data-map-close aria-label="Close preview">✕</button>
+    </div>
+    <div class="badge-row">
+      <span class="pill ${bidetPillClass(r.bidet_status)}">${escapeHtml(bidetLabel(r.bidet_status))}</span>
+      <span class="pill ${scorePillClass(m.weighted, m.badge)}">${escapeHtml(scoreText)}</span>
+      ${distPill}
+    </div>
+    ${renderAmenityMetaLine(r, m.count, true)}
+    <div class="action-row">
+      <button class="btn-icon" type="button" data-map-directions>📍 Directions</button>
+      <button class="btn btn-primary" type="button" data-map-view-detail>View Full Details →</button>
+    </div>`;
+}
+
+function setFinderViewMode(mode) {
+  const next = mode === "map" ? "map" : "list";
+  state.finderViewMode = next;
+  $("btnViewList")?.classList.toggle("active", next === "list");
+  $("btnViewList")?.setAttribute("aria-selected", String(next === "list"));
+  $("btnViewMap")?.classList.toggle("active", next === "map");
+  $("btnViewMap")?.setAttribute("aria-selected", String(next === "map"));
+
+  $("cardsList")?.classList.toggle("hidden", next === "map");
+  $("mapViewWrap")?.classList.toggle("hidden", next !== "map");
+
+  if (next === "map") {
+    syncMapView(getFilteredRestrooms(), true);
+  }
+}
+
+function syncMapView(list, autoFit = false) {
+  if (state.finderViewMode !== "map") return;
+  const ctrl = ensureMapController();
+  if (!ctrl) return;
+  const theme = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  const stats = ctrl.updateMarkers(list, { userCoords: state.userCoords, autoFit, theme });
+  ctrl.invalidateSize();
+
+  const offlineEl = $("mapOfflineNotice");
+  if (offlineEl) offlineEl.classList.toggle("hidden", !stats.offlineFallback);
+
+  const statsEl = $("mapPinStats");
+  if (statsEl) {
+    statsEl.textContent = stats.unpinnedCount > 0
+      ? `${stats.pinnedCount} pinned · ${stats.unpinnedCount} no GPS`
+      : `${stats.pinnedCount} pinned`;
+  }
+
+  // Keep preview card synced if selected item was filtered out
+  if (selectedMapRestroom) {
+    const refreshed = list.find((item) => item.id === selectedMapRestroom.id);
+    if (refreshed) {
+      showMapPreviewCard(refreshed);
+    } else {
+      ctrl.setSelectedId(null);
+      hideMapPreviewCard();
+    }
+  }
+}
+
 function renderFinderCards() {
   const list = getFilteredRestrooms();
   $("resultCount").textContent = `${list.length} restroom${list.length === 1 ? "" : "s"} found`;
   const container = $("cardsList");
+
+  if (state.finderViewMode === "map") {
+    syncMapView(list, true);
+  }
 
   if (!list.length) {
     container.innerHTML = `
@@ -334,7 +458,6 @@ function renderFinderCards() {
     return;
   }
 
-  const isMember = Boolean(state.member);
   container.innerHTML = list.map((r) => {
     const m = r._metrics;
     const isFav = state.favorites.has(r.id);
@@ -350,24 +473,17 @@ function renderFinderCards() {
             <h3 class="venue-title">${escapeHtml(r.venue_name)}</h3>
             <p class="venue-sub">${escapeHtml(wing + floorPart)} · ${escapeHtml(r.city)}, ${escapeHtml(r.province)}</p>
           </div>
-          ${distPill}
         </div>
 
+        <!-- Top 3 High-Contrast Anchor Badges Only: Bidet Status, Rating, Distance -->
         <div class="badge-row">
           <span class="pill ${bidetPillClass(r.bidet_status)}">${escapeHtml(bidetLabel(r.bidet_status))}</span>
           <span class="pill ${scorePillClass(m.weighted, m.badge)}">${escapeHtml(scoreText)}</span>
-          <span class="pill ${r.verification_status === "VERIFIED" ? "pill-mint" : "pill-amber"}">${escapeHtml(r.verification_status === "VERIFIED" ? "Verified" : r.verification_status.replace("_", " "))}</span>
+          ${distPill}
         </div>
 
-        <div class="amenity-row">
-          <span class="amenity-chip ${r.fee_php <= 0 ? "free" : "paid"}">${r.fee_php <= 0 ? "Free" : `PHP ${Math.round(r.fee_php)}`}</span>
-          ${r.is_pwd_accessible ? `<span class="amenity-chip">✓ PWD</span>` : ""}
-          ${r.has_tissue ? `<span class="amenity-chip">✓ Tissue</span>` : ""}
-          ${r.has_soap ? `<span class="amenity-chip">✓ Soap</span>` : ""}
-          ${r.has_working_lock ? `<span class="amenity-chip">✓ Lock</span>` : ""}
-          ${r.has_aircon ? `<span class="amenity-chip">✓ AC</span>` : ""}
-          <span class="amenity-chip muted">${m.count} ${m.count === 1 ? "review" : "reviews"}</span>
-        </div>
+        <!-- Lightweight Plain-Text Secondary Amenities (middot-separated, zero pill clutter) -->
+        ${renderAmenityMetaLine(r, m.count, true)}
 
         <div class="action-row">
           <div class="action-group">
@@ -410,16 +526,8 @@ function renderDetail(id) {
     <div class="badge-row">
       <span class="pill ${bidetPillClass(r.bidet_status)}">${escapeHtml(bidetLabel(r.bidet_status))}</span>
       <span class="pill ${scorePillClass(m.weighted, m.badge)}">${escapeHtml(scoreText)}</span>
-      <span class="pill ${r.verification_status === "VERIFIED" ? "pill-mint" : "pill-amber"}">${escapeHtml(r.verification_status)}</span>
     </div>
-    <div class="amenity-row">
-      <span class="amenity-chip ${r.fee_php <= 0 ? "free" : "paid"}">${r.fee_php <= 0 ? "Free Entry" : `PHP ${Math.round(r.fee_php)}`}</span>
-      ${r.is_pwd_accessible ? `<span class="amenity-chip">✓ PWD</span>` : ""}
-      ${r.has_tissue ? `<span class="amenity-chip">✓ Tissue</span>` : ""}
-      ${r.has_soap ? `<span class="amenity-chip">✓ Soap</span>` : ""}
-      ${r.has_working_lock ? `<span class="amenity-chip">✓ Lock</span>` : ""}
-      ${r.has_aircon ? `<span class="amenity-chip">✓ Aircon</span>` : ""}
-    </div>
+    ${renderAmenityMetaLine(r, m.count, true)}
     <div class="muted-text" style="font-weight:700;">
       Poopability: ${m.avgPoop.toFixed(2)} · Cleanliness: ${m.avgClean.toFixed(2)} · Water Pressure: ${m.avgPress.toFixed(2)} (${m.count} reviews)
     </div>`;
@@ -1014,6 +1122,31 @@ function wireEvents() {
     $("sortSelect").value = "RATING";
     ["chipWorking", "chipFavorites", "chipFree", "chipPwd", "chipTissue"].forEach((id) => $(id).classList.remove("active"));
     renderFinderCards();
+  });
+
+  // List | Map View Toggle + Map Controls
+  $("btnViewList")?.addEventListener("click", () => setFinderViewMode("list"));
+  $("btnViewMap")?.addEventListener("click", () => setFinderViewMode("map"));
+  $("btnMapFitAll")?.addEventListener("click", () => {
+    const ctrl = ensureMapController();
+    if (ctrl) ctrl.fitAll(state.userCoords);
+  });
+  $("mapPreviewCard")?.addEventListener("click", (e) => {
+    if (!selectedMapRestroom) return;
+    if (e.target.closest("[data-map-close]")) {
+      const ctrl = ensureMapController();
+      if (ctrl) ctrl.setSelectedId(null);
+      hideMapPreviewCard();
+      return;
+    }
+    if (e.target.closest("[data-map-directions]")) {
+      openDirections(selectedMapRestroom);
+      return;
+    }
+    if (e.target.closest("[data-map-view-detail]")) {
+      renderDetail(selectedMapRestroom.id);
+      switchView("viewDetail");
+    }
   });
 
   // Export Filtered PDF Field Guide
