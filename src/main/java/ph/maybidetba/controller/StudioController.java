@@ -129,6 +129,9 @@ public class StudioController implements ViewController {
         if (file == null) {
             return;
         }
+        if (!file.getName().toLowerCase().endsWith(".png")) {
+            file = new File(file.getParentFile(), file.getName() + ".png");
+        }
         try {
             context.getCardExportService().exportNodeAsPng(socialCardPreview, file.toPath());
             shell.setStatus("Exported PNG review card to " + file.getAbsolutePath());
@@ -147,6 +150,9 @@ public class StudioController implements ViewController {
         File file = chooser.showSaveDialog(socialCardPreview.getScene().getWindow());
         if (file == null) {
             return;
+        }
+        if (!file.getName().toLowerCase().endsWith(".pdf")) {
+            file = new File(file.getParentFile(), file.getName() + ".pdf");
         }
         try {
             List<Restroom> filtered = queryFilteredForPdf();

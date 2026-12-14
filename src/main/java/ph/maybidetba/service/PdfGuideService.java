@@ -15,7 +15,7 @@ import ph.maybidetba.model.Restroom;
 import ph.maybidetba.util.DateTimeUtil;
 
 import java.awt.Color;
-import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,9 +29,12 @@ public class PdfGuideService {
         if (outputPath.getParent() != null) {
             Files.createDirectories(outputPath.getParent());
         }
+        List<Restroom> safeRestrooms = restrooms != null ? restrooms : List.of();
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.A4.rotate(), 32, 32, 32, 32);
-        try (FileOutputStream fos = new FileOutputStream(outputPath.toFile())) {
-            PdfWriter.getInstance(doc, fos);
+        try {
+            PdfWriter writer = PdfWriter.getInstance(doc, baos);
+            writer.setCloseStream(false);
             doc.open();
 
             Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 18, new Color(15, 118, 110));
@@ -46,7 +49,7 @@ public class PdfGuideService {
             Paragraph meta = new Paragraph(
                     "Generated: " + DateTimeUtil.formatDisplay(LocalDateTime.now())
                             + "  |  Filter: " + (filterSummary != null ? filterSummary : "All Restrooms")
-                            + "  |  Total Entries: " + restrooms.size(),
+                            + "  |  Total Entries: " + safeRestrooms.size(),
                     subtitleFont);
             meta.setSpacingAfter(12);
             doc.add(meta);
@@ -64,27 +67,35 @@ public class PdfGuideService {
                 table.addCell(cell);
             }
 
-            boolean alt = false;
-            for (Restroom r : restrooms) {
-                Color bg = alt ? new Color(244, 248, 248) : Color.WHITE;
-                alt = !alt;
+            if (safeRestrooms.isEmpty()) {
+                PdfPCell emptyCell = new PdfPCell(new Phrase("No restrooms matched the selected filters.", cellFont));
+                emptyCell.setColspan(headers.length);
+                emptyCell.setHorizontalAlignment(Element.ALIGN_CENTER);
+                emptyCell.setPadding(12);
+                table.addCell(emptyCell);
+            } else {
+                boolean alt = false;
+                for (Restroom r : safeRestrooms) {
+                    Color bg = alt ? new Color(244, 248, 248) : Color.WHITE;
+                    alt = !alt;
 
-                addCell(table, safe(r.venueName()), cellFont, bg);
-                addCell(table, safe(r.venueCity()) + ", " + safe(r.venueProvince()), cellFont, bg);
-                String wing = (r.buildingWing() != null && !r.buildingWing().isBlank()) ? r.buildingWing() + " • " : "";
-                addCell(table, wing + safe(r.floorLevel()) + " (" + safe(r.landmarkHint()) + ")", cellFont, bg);
-                addCell(table, r.bidetStatus() != null ? r.bidetStatus().getLabel() : "-", cellFont, bg);
-                addCell(table, r.isFree() ? "Free" : String.format("PHP %.0f", r.accessFeePhp()), cellFont, bg);
+                    addCell(table, safe(r.venueName()), cellFont, bg);
+                    addCell(table, safe(r.venueCity()) + ", " + safe(r.venueProvince()), cellFont, bg);
+                    String wing = (r.buildingWing() != null && !r.buildingWing().isBlank()) ? r.buildingWing() + " • " : "";
+                    addCell(table, wing + safe(r.floorLevel()) + " (" + safe(r.landmarkHint()) + ")", cellFont, bg);
+                    addCell(table, r.bidetStatus() != null ? r.bidetStatus().getLabel() : "-", cellFont, bg);
+                    addCell(table, r.isFree() ? "Free" : String.format("PHP %.0f", r.accessFeePhp()), cellFont, bg);
 
-                String amenities = (r.pwdAccessible() ? "PWD " : "")
-                        + (r.hasTissue() ? "Tissue " : "")
-                        + (r.hasSoap() ? "Soap " : "")
-                        + (r.hasAircon() ? "AC" : "");
-                addCell(table, amenities.trim().isEmpty() ? "—" : amenities.trim(), cellFont, bg);
+                    String amenities = (r.pwdAccessible() ? "PWD " : "")
+                            + (r.hasTissue() ? "Tissue " : "")
+                            + (r.hasSoap() ? "Soap " : "")
+                            + (r.hasAircon() ? "AC" : "");
+                    addCell(table, amenities.trim().isEmpty() ? "—" : amenities.trim(), cellFont, bg);
 
-                String scoreStr = String.format("%.2f (%s)", r.weightedScore(), safe(r.badge()));
-                addCell(table, scoreStr, cellFont, bg);
-                addCell(table, r.verificationStatus() != null ? r.verificationStatus().getLabel() : "-", cellFont, bg);
+                    String scoreStr = String.format("%.2f (%s)", r.weightedScore(), safe(r.badge()));
+                    addCell(table, scoreStr, cellFont, bg);
+                    addCell(table, r.verificationStatus() != null ? r.verificationStatus().getLabel() : "-", cellFont, bg);
+                }
             }
 
             doc.add(table);
@@ -93,6 +104,7 @@ public class PdfGuideService {
                 doc.close();
             }
         }
+        Files.write(outputPath, baos.toByteArray());
     }
 
     private void addCell(PdfPTable table, String text, Font font, Color bg) {
