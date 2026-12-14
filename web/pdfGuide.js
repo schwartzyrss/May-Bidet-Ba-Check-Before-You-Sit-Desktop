@@ -336,6 +336,18 @@ function assemblePdfDocument(pageStreams) {
 export function downloadRestroomGuidePdf(restrooms, filterSummary, filename = "maybidetba_guide.pdf") {
   const safeName = filename.toLowerCase().endsWith(".pdf") ? filename : `${filename}.pdf`;
   const pdfBytes = buildRestroomGuidePdfBytes(restrooms, filterSummary);
+
+  // Native Android APK WebView bridge saves directly to device Downloads/
+  if (typeof window !== "undefined" && window.MayBidetBaAndroid?.savePdfBase64) {
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let i = 0; i < pdfBytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...pdfBytes.subarray(i, i + chunkSize));
+    }
+    window.MayBidetBaAndroid.savePdfBase64(btoa(binary), safeName);
+    return pdfBytes.length;
+  }
+
   const blob = new Blob([pdfBytes], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

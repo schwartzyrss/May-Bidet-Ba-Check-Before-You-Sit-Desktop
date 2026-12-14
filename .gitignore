@@ -38,5 +38,13 @@ dist-web/
 # Packaged Desktop App exports (contains bundled JRE + binaries)
 dist-desktop/
 
+# Packaged Android Mobile APK build artifacts & synced web assets
+dist-mobile/
+mobile-android/.gradle/
+mobile-android/build/
+mobile-android/app/build/
+mobile-android/app/src/main/assets/www/
+mobile-android/local.properties
+
 
 

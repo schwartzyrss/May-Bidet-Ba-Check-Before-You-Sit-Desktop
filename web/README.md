@@ -2,7 +2,8 @@
 
 Installable cross-device web app (Android, iOS, and Desktop browsers) sharing the same Supabase PostgreSQL database ([`SCHEMA.md`](../SCHEMA.md)), teal/slate brand identity, and zero-friction Guest/Member workflow as the JavaFX Desktop app.
 
-> **Live URL (GitHub Pages · `sw.js v13`):** https://schwartzyrss.github.io/May-Bidet-Ba-Check-Before-You-Sit-Desktop/
+> **Live URL (GitHub Pages · `sw.js v14`):** https://schwartzyrss.github.io/May-Bidet-Ba-Check-Before-You-Sit-Desktop/  
+> **Android APK Download (`v1.1.4`):** [GitHub Releases](https://github.com/schwartzyrss/May-Bidet-Ba-Check-Before-You-Sit-Desktop/releases/tag/v1.1.4) (`MayBidetBa-Mobile-1.1.4-Android.apk`)
 
 ## Features
 - **Opens straight into Emergency Finder as Guest:** Search across venue name, city, province, street/barangay address, and landmark hints — no login required.
@@ -14,7 +15,7 @@ Installable cross-device web app (Android, iOS, and Desktop browsers) sharing th
   - Scannable perk chips (`+ Add CRs`, `★ Rate Bidet Pressure`, `♥ Save Favorites`), smooth sliding `Sign In` / `Create Account` segmented control, passwordless **Continue with Magic Link** (`/auth/v1/otp`), single Password input with `44px` visibility toggle + live 4-bar strength meter (no Confirm Password), `48px` touch targets, `16px` anti-zoom iOS inputs, and live inline validation.
   - Opens as a contextual **slide-up bottom sheet** on mobile when a guest taps `☆` Save or `Add CR`, preserving search & scroll state.
 - **Unified Supabase Auth, Strict RLS & Anti-Overwrite Writes:** Email accounts roam across Desktop & Mobile PWA with automatic JWT refresh, private cloud `★ Favorites` sync, `auth_user_id` attribution, safe `confirm_restroom_working` RPC check-ins, strict `INSERT` duplicate protection in `createRestroomEntry` (never overwriting verified venues or restrooms), and inline **Delete** on a member's own cloud reviews & flags (enforced by PostgreSQL RLS `003`).
-- **Mobile-First Conveniences:** Decluttered 3-badge restroom cards with middot (`•`) metadata, interactive **List | Map View** (`mapView.js` + Leaflet `1.9.4` + dark/light CARTO tiles, color-coded bidet pins, floating compact preview card), **GPS "Near Me"** Haversine distance sorting across 170+ geocoded Philippine venues, one-tap **Google Maps Directions**, native **Share**, offline **Export PDF Guide** (`pdfGuide.js`, zero-dependency printable landscape A4 PDF 1.4), full PostgREST `Range` pagination with newest-first ordering (zero 1,000-row cutoff), and offline Service Worker caching (`sw.js`, `maybidetba-pwa-v13`).
+- **Mobile-First Conveniences:** Decluttered 3-badge restroom cards with middot (`•`) metadata, interactive **List | Map View** (`mapView.js` + Leaflet `1.9.4` + dark/light CARTO tiles, color-coded bidet pins, floating compact preview card), **GPS "Near Me"** Haversine distance sorting across 170+ geocoded Philippine venues, one-tap **Google Maps Directions**, native **Share**, offline **Export PDF Guide** (`pdfGuide.js`, zero-dependency printable landscape A4 PDF 1.4), full PostgREST `Range` pagination with newest-first ordering (zero 1,000-row cutoff), and offline Service Worker caching (`sw.js`, `maybidetba-pwa-v14`).
 
 ## Run Locally & Test
 ```powershell

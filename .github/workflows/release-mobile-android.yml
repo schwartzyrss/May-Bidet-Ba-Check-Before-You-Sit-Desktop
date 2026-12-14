@@ -1,0 +1,100 @@
+name: Build & Release Android Mobile APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js & verify Web PWA assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run Web PWA tests & syntax checks
+        run: |
+          node --check web/supabaseClient.js
+          node --check web/pdfGuide.js
+          node --check web/mapView.js
+          node --check web/app.js
+          node --check web/sw.js
+          node --test web/tests/pwa.test.mjs
+
+      - name: Inject optional SUPABASE_PUBLISHABLE_KEY from repo variable
+        if: ${{ vars.SUPABASE_PUBLISHABLE_KEY != '' }}
+        env:
+          PUB_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPA_URL: ${{ vars.SUPABASE_URL }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          url = os.environ.get("SUPA_URL") or "https://rhcglsyxklgsddbjecrk.supabase.co"
+          key = os.environ.get("PUB_KEY", "").strip()
+          if key.startswith("sb_secret_") or key.startswith("service_role"):
+              raise SystemExit("ERROR: Never pass SUPABASE_SECRET_KEY to Mobile APK! Use SUPABASE_PUBLISHABLE_KEY only.")
+          cfg = (
+              "// Auto-configured during Android APK build (publishable key only)\n"
+              f"window.MAYBIDETBA_CONFIG = {json.dumps({'SUPABASE_URL': url, 'SUPABASE_PUBLISHABLE_KEY': key}, indent=2)};\n"
+          )
+          pathlib.Path("web/config.js").write_text(cfg, encoding="utf-8")
+          PY
+
+      - name: Setup JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build signed Android APK (Gradle)
+        run: |
+          chmod +x mobile-android/gradlew
+          cd mobile-android
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Package versioned APK in dist-mobile/
+        run: |
+          APP_VERSION=$(python3 -c 'import xml.etree.ElementTree as ET; root = ET.parse("pom.xml").getroot(); ns = {"m": "http://maven.apache.org/POM/4.0.0"}; print(root.find("m:version", ns).text.strip())')
+          mkdir -p dist-mobile
+          cp mobile-android/app/build/outputs/apk/release/app-release.apk "dist-mobile/MayBidetBa-Mobile-${APP_VERSION}-Android.apk"
+          ls -lh dist-mobile/
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MayBidetBa-Mobile-Android-APK
+          path: dist-mobile/MayBidetBa-Mobile-*.apk
+          if-no-files-found: error
+
+      - name: Attach Android APK to GitHub Release (on version tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          APK=$(ls dist-mobile/MayBidetBa-Mobile-*.apk | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "Android APK not found in dist-mobile/."
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "May Bidet Ba? $TAG (Desktop & Android)" \
+              --notes "Includes Android APK (\`$(basename "$APK")\`) and Windows x64 Desktop bundle." \
+            || gh release upload "$TAG" "$APK" --clobber
+          fi

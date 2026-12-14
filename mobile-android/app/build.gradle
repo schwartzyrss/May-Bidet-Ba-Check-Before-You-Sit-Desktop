@@ -1,0 +1,81 @@
+plugins {
+    id("com.android.application")
+}
+
+// Read version dynamically from root pom.xml so Desktop & Mobile versions stay in lockstep
+def readPomVersion = {
+    def pom = file("../../pom.xml")
+    if (pom.exists()) {
+        def m = (pom.text =~ /<artifactId>may-bidet-ba-desktop<\/artifactId>\s*<version>([^<]+)<\/version>/)
+        if (m.find()) return m.group(1).trim()
+    }
+    return "1.1.4"
+}
+
+def appVerName = readPomVersion()
+def verParts = appVerName.tokenize('.').collect { it.isInteger() ? it.toInteger() : 0 }
+def appVerCode = (verParts.size() >= 3)
+        ? (verParts[0] * 10000 + verParts[1] * 100 + verParts[2])
+        : 10104
+
+android {
+    namespace = "ph.maybidetba.mobile"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "ph.maybidetba.mobile"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = appVerCode
+        versionName = appVerName
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath && file(ksPath).exists()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "maybidetba"
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: storePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath && file(ksPath).exists()) {
+                signingConfig = signingConfigs.release
+            } else {
+                // Fall back to standard Android debug keystore so APKs are always signed & installable
+                signingConfig = signingConfigs.debug
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.9.24"))
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.webkit:webkit:1.12.1")
+}
+
+// Automatically sync ./web into Android assets/www before bundling
+tasks.register("syncWebAssets", Sync) {
+    from("../../web") {
+        exclude("tests/**")
+        exclude("README.md")
+    }
+    into("src/main/assets/www")
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("syncWebAssets")
+}
