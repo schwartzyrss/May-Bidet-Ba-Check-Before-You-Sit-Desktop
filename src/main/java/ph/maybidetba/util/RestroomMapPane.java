@@ -63,7 +63,7 @@ public class RestroomMapPane extends StackPane {
 
     static final String PRIMARY_TILE_URL = "https://tile.openstreetmap.org/%d/%d/%d.png";
     static final String FALLBACK_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/%d/%d/%d";
-    private static final String TILE_USER_AGENT = "MayBidetBaDesktop/1.1.4 (+https://maybidetba.ph)";
+    private static final String TILE_USER_AGENT = "MayBidetBaDesktop/1.1.5 (+https://maybidetba.ph)";
 
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(8))

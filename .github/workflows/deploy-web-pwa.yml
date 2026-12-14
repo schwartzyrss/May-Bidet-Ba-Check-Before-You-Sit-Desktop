@@ -58,7 +58,7 @@ jobs:
               raise SystemExit("ERROR: Never pass SUPABASE_SECRET_KEY to Mobile PWA! Use SUPABASE_PUBLISHABLE_KEY only.")
           cfg = (
               "// Auto-configured during GitHub Pages deploy (publishable key only)\n"
-              f"window.MAYBIDETBA_CONFIG = {json.dumps({'SUPABASE_URL': url, 'SUPABASE_PUBLISHABLE_KEY': key}, indent=2)};\n"
+              f"window.MAYBIDETBA_CONFIG = {json.dumps({'SUPABASE_URL': url, 'SUPABASE_PUBLISHABLE_KEY': key, 'PUBLIC_WEB_URL': 'https://may-bidet-ba-check-before-you-sit-d-six.vercel.app'}, indent=2)};\n"
           )
           pathlib.Path("web/config.js").write_text(cfg, encoding="utf-8")
           PY

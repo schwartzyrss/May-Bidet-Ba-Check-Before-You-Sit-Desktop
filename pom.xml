@@ -6,7 +6,7 @@
 
     <groupId>ph.maybidetba</groupId>
     <artifactId>may-bidet-ba-desktop</artifactId>
-    <version>1.1.4</version>
+    <version>1.1.5</version>
     <packaging>jar</packaging>
 
     <name>May Bidet Ba? : Check Before You Sit Desktop</name>
