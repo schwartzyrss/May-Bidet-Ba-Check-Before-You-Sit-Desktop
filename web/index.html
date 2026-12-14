@@ -101,9 +101,20 @@
           <button id="chipReset" class="filter-chip" type="button">↺ Reset</button>
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-          <span id="resultCount" class="muted-text" style="font-weight:700;">0 restrooms found</span>
-          <span id="gpsStatus" class="muted-text"></span>
+        <div class="finder-meta-row">
+          <div class="finder-meta-left">
+            <span id="resultCount" class="muted-text" style="font-weight:700;">0 restrooms found</span>
+            <span id="gpsStatus" class="muted-text"></span>
+          </div>
+          <button id="btnExportPdf" class="btn btn-secondary btn-export-pdf" type="button" title="Download filtered restrooms as a printable PDF guide">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <path d="M12 18v-6"/>
+              <path d="m9 15 3 3 3-3"/>
+            </svg>
+            <span>Export PDF Guide</span>
+          </button>
         </div>
       </div>
 

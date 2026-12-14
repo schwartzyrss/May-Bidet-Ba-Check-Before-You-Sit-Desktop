@@ -12,6 +12,7 @@ globalThis.localStorage = {
 globalThis.window = { MAYBIDETBA_CONFIG: {} };
 
 const client = await import("../supabaseClient.js");
+const pdfGuide = await import("../pdfGuide.js");
 
 test("slugify normalizes accents, symbols, and whitespace", () => {
   assert.equal(client.slugify("SM Megamall Mandaluyong"), "sm-megamall-mandaluyong");
@@ -116,4 +117,40 @@ test("offline member registration, sign-in, favorites, review, and flag work end
   const found = loaded.items.find((x) => x.id === created.id);
   assert.equal(found.reviews.length, 1);
   assert.equal(found.flags.length, 1);
+});
+
+test("buildRestroomGuidePdfBytes generates valid openable single- and multi-page PDF 1.4 documents", () => {
+  const sample = Array.from({ length: 28 }, (_, i) => ({
+    venue_name: `SM Megamall Branch #${i + 1}`,
+    city: "Mandaluyong",
+    province: "Metro Manila",
+    building_wing: "Mega Fashion Hall",
+    floor_level: `${(i % 5) + 1}F`,
+    landmark_hint: "Beside Uniqlo & VIP Lounge",
+    bidet_status: "WORKING",
+    fee_php: i % 2 === 0 ? 0 : 10,
+    is_pwd_accessible: true,
+    has_tissue: true,
+    has_soap: true,
+    has_aircon: true,
+    verification_status: "VERIFIED",
+    _metrics: { weighted: 4.85, badge: "Elite Throne", count: 12 }
+  }));
+
+  const bytes = pdfGuide.buildRestroomGuidePdfBytes(sample, "Working Bidet, Free, PWD");
+  assert.ok(bytes instanceof Uint8Array);
+  assert.ok(bytes.length > 2000);
+
+  const text = new TextDecoder("latin1").decode(bytes);
+  assert.ok(text.startsWith("%PDF-1.4\n"), "Must start with %PDF-1.4 header");
+  assert.ok(text.includes("xref\n"), "Must include xref table");
+  assert.ok(text.trimEnd().endsWith("%%EOF"), "Must end with %%EOF trailer");
+  assert.ok(text.includes("/Count 2"), "28 rows should paginate cleanly across multiple pages");
+
+  // Verify empty list also produces a valid 1-page PDF
+  const emptyBytes = pdfGuide.buildRestroomGuidePdfBytes([], "All Restrooms");
+  const emptyText = new TextDecoder("latin1").decode(emptyBytes);
+  assert.ok(emptyText.startsWith("%PDF-1.4\n"));
+  assert.ok(emptyText.trimEnd().endsWith("%%EOF"));
+  assert.ok(emptyText.includes("No restrooms matched the selected filters."));
 });

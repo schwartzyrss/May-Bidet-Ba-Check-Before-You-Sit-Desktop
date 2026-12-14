@@ -35,6 +35,7 @@ jobs:
       - name: Run Mobile PWA tests & syntax checks
         run: |
           node --check web/supabaseClient.js
+          node --check web/pdfGuide.js
           node --check web/app.js
           node --check web/sw.js
           node --test web/tests/pwa.test.mjs

@@ -1,10 +1,11 @@
-const CACHE_NAME = "maybidetba-pwa-v10";
+const CACHE_NAME = "maybidetba-pwa-v11";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./config.js",
   "./supabaseClient.js",
+  "./pdfGuide.js",
   "./app.js",
   "./manifest.json",
   "./apple-touch-icon.png",

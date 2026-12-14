@@ -2,7 +2,7 @@
 
 A cross-platform public restroom & bidet finder for the Philippines — featuring a **Java 21 + JavaFX 21 Desktop App**, an installable **Mobile-First Web PWA**, a **Supabase (PostgreSQL) cloud backend** with offline-first SQLite caching, and a **verified Facebook post ingestion pipeline**.
 
-> **Live Responsive Web PWA (`v10`):** https://schwartzyrss.github.io/May-Bidet-Ba-Check-Before-You-Sit-Desktop/  
+> **Live Responsive Web PWA (`v11`):** https://schwartzyrss.github.io/May-Bidet-Ba-Check-Before-You-Sit-Desktop/  
 > **Windows Desktop Downloads (`v1.1.1`):** [GitHub Releases](https://github.com/schwartzyrss/May-Bidet-Ba-Check-Before-You-Sit-Desktop/releases/tag/v1.1.1) (self-contained Windows x64 `.exe` + bundled Java 21 runtime — no Java installation required)
 
 ---
@@ -12,7 +12,7 @@ A cross-platform public restroom & bidet finder for the Philippines — featurin
 | Component | Stack | Location | Deployment |
 | :--- | :--- | :--- | :--- |
 | **Desktop App (`v1.1.1`)** | Java 21, JavaFX 21, SQLite (`sqlite-jdbc`), OpenPDF | [`src/`](src/), [`pom.xml`](pom.xml) | Self-contained Windows x64 `jpackage` bundle (`May Bidet Ba.exe` + portable ZIP) via GitHub Releases |
-| **Responsive Web PWA (`v10`)** | Vanilla JS (ES Modules), Service Worker, Web App Manifest | [`web/`](web/) | Auto-tested & deployed to **GitHub Pages** via [`.github/workflows/deploy-web-pwa.yml`](.github/workflows/deploy-web-pwa.yml) (also Vercel-ready via [`vercel.json`](vercel.json)) |
+| **Responsive Web PWA (`v11`)** | Vanilla JS (ES Modules), Service Worker, Web App Manifest | [`web/`](web/) | Auto-tested & deployed to **GitHub Pages** via [`.github/workflows/deploy-web-pwa.yml`](.github/workflows/deploy-web-pwa.yml) (also Vercel-ready via [`vercel.json`](vercel.json)) |
 | **Cloud Database & Auth** | Supabase (PostgreSQL + PostgREST + Supabase Auth + RLS) | [`supabase/migrations/`](supabase/migrations/) | Live 8-table schema (`venues`, `restrooms`, `source_posts`, `reviews`, `status_reports`, `user_favorites`, `audit_logs`, `profiles`) — see [`SCHEMA.md`](SCHEMA.md) |
 | **Data & Geocoding Pipeline** | Python 3.11+ | [`pipeline/`](pipeline/) | Verified Facebook photo-batch ingester + OpenStreetMap Nominatim Philippine geocoder |
 
@@ -93,7 +93,7 @@ Reads the version dynamically from `pom.xml` (`1.1.1`) and packages a native `Ma
 
 ---
 
-## Running Tests (43 Automated Tests)
+## Running Tests (44 Automated Tests)
 
 ### Desktop App (28 JUnit 5 Tests)
 ```powershell
@@ -106,7 +106,7 @@ mvn test
 python -m unittest discover -s pipeline/tests -v
 ```
 
-### Mobile Web PWA (5 Node.js Unit Tests)
+### Mobile Web PWA (6 Node.js Unit Tests)
 ```powershell
 node --test web/tests/pwa.test.mjs
 ```
