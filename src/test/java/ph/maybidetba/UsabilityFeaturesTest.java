@@ -91,6 +91,23 @@ class UsabilityFeaturesTest {
         assertTrue(amenityLine.contains("Tissue"));
         assertTrue(amenityLine.contains("•"));
         assertEquals("working", RestroomMapPane.classifyPinTier(checkedIn));
+
+        // 7. Zero-API-key map tile providers & dark-mode tile lightness transform
+        assertTrue(RestroomMapPane.getPrimaryTileUrlTemplate().contains("tile.openstreetmap.org"));
+        assertFalse(RestroomMapPane.getPrimaryTileUrlTemplate().contains("cartocdn.com"));
+        assertTrue(RestroomMapPane.getFallbackTileUrlTemplate().contains("arcgisonline.com"));
+
+        int darkLand = RestroomMapPane.invertLightnessForDarkMap(0xFFF2EFE9);
+        assertEquals(0xFF, (darkLand >>> 24) & 0xFF);
+        assertTrue(((darkLand >>> 16) & 0xFF) < 40, "Light map land should become dark slate");
+
+        int darkWater = RestroomMapPane.invertLightnessForDarkMap(0xFFAAD3DF);
+        int waterR = (darkWater >>> 16) & 0xFF;
+        int waterB = darkWater & 0xFF;
+        assertTrue(waterB > waterR, "Dark-mode water should preserve cool blue hue");
+
+        int lightText = RestroomMapPane.invertLightnessForDarkMap(0xFF222222);
+        assertTrue(((lightText >>> 16) & 0xFF) > 170, "Dark map labels should become crisp light text");
     }
 
     @Test

@@ -1,9 +1,12 @@
 // Interactive Leaflet Map View + pin classification & shared lightweight metadata helpers
-// Uses CartoDB Dark Matter (dark theme) and CartoDB Voyager (light theme) with zero API keys.
+// Uses zero-API-key OpenStreetMap tiles (with Esri World Street Map fallback) and CSS dark-mode tile styling.
 
-const DARK_TILES = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-const LIGHT_TILES = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+export const MAP_TILE_CONFIG = {
+  primaryUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  primaryAttr: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  fallbackUrl: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+  fallbackAttr: '&copy; <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+};
 
 const DEFAULT_CENTER = [14.5847, 121.0404]; // Metro Manila
 const DEFAULT_ZOOM = 11;
@@ -111,6 +114,8 @@ export class RestroomMapController {
     this.currentList = [];
     this.currentTheme = "dark";
     this.hasFittedOnce = false;
+    this.usingFallbackTiles = false;
+    this.primaryTileErrors = 0;
   }
 
   isLibraryReady() {
@@ -146,18 +151,28 @@ export class RestroomMapController {
   applyTileLayer(theme) {
     if (!this.map || !this.isLibraryReady()) return;
     const L = window.L;
-    const nextTheme = theme === "light" ? "light" : "dark";
-    if (this.tileLayer && this.currentTheme === nextTheme) return;
-    this.currentTheme = nextTheme;
+    this.currentTheme = theme === "light" ? "light" : "dark";
+    if (this.tileLayer) return;
 
-    if (this.tileLayer) {
-      this.map.removeLayer(this.tileLayer);
-    }
-    this.tileLayer = L.tileLayer(nextTheme === "dark" ? DARK_TILES : LIGHT_TILES, {
-      attribution: TILE_ATTR,
-      subdomains: "abcd",
+    const url = this.usingFallbackTiles ? MAP_TILE_CONFIG.fallbackUrl : MAP_TILE_CONFIG.primaryUrl;
+    const attribution = this.usingFallbackTiles ? MAP_TILE_CONFIG.fallbackAttr : MAP_TILE_CONFIG.primaryAttr;
+
+    this.tileLayer = L.tileLayer(url, {
+      attribution,
       maxZoom: 19
     }).addTo(this.map);
+
+    if (!this.usingFallbackTiles) {
+      this.tileLayer.on("tileerror", () => {
+        this.primaryTileErrors += 1;
+        if (this.primaryTileErrors >= 3 && !this.usingFallbackTiles && this.map) {
+          this.usingFallbackTiles = true;
+          this.map.removeLayer(this.tileLayer);
+          this.tileLayer = null;
+          this.applyTileLayer(this.currentTheme);
+        }
+      });
+    }
   }
 
   setTheme(theme) {

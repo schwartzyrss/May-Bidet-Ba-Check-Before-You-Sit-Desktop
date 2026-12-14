@@ -8,6 +8,10 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
+import javafx.scene.image.PixelFormat;
+import javafx.scene.image.PixelReader;
+import javafx.scene.image.PixelWriter;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -40,8 +44,9 @@ import java.util.function.Consumer;
 
 /**
  * Lightweight, zero-dependency native JavaFX Slippy Map View for May Bidet Ba? Desktop.
- * Uses CartoDB Dark Matter / Voyager Web Mercator tiles fetched asynchronously, color-coded
- * bidet pins, drag-to-pan, scroll-to-zoom, and a floating compact preview card on pin click.
+ * Uses zero-API-key OpenStreetMap tiles (with Esri World Street Map fallback) fetched
+ * asynchronously, in-memory dark-mode tile rendering, color-coded bidet pins, drag-to-pan,
+ * scroll-to-zoom, and a floating compact preview card on pin click.
  */
 public class RestroomMapPane extends StackPane {
 
@@ -53,19 +58,28 @@ public class RestroomMapPane extends StackPane {
     private static final int MIN_ZOOM = 6;
     private static final int MAX_ZOOM = 17;
     private static final int TILE_SIZE = 256;
+    private static final long FAILED_TILE_COOLDOWN_MS = 30_000L;
+    private static final int MAX_CACHED_TILES = 400;
 
-    private static final String DARK_TILE_URL = "https://a.basemaps.cartocdn.com/dark_all/%d/%d/%d.png";
-    private static final String LIGHT_TILE_URL = "https://a.basemaps.cartocdn.com/rastertiles/voyager/%d/%d/%d.png";
+    static final String PRIMARY_TILE_URL = "https://tile.openstreetmap.org/%d/%d/%d.png";
+    static final String FALLBACK_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/%d/%d/%d";
+    private static final String TILE_USER_AGENT = "MayBidetBaDesktop/1.1.4 (+https://maybidetba.ph)";
 
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(8))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
     private static final ExecutorService TILE_EXEC = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "map-tile-loader");
         t.setDaemon(true);
         return t;
     });
 
-    private final Map<String, Image> tileCache = new ConcurrentHashMap<>();
+    private final Map<String, Image> lightTileCache = new ConcurrentHashMap<>();
+    private final Map<String, Image> darkTileCache = new ConcurrentHashMap<>();
+    private final Map<String, Long> failedTileCooldowns = new ConcurrentHashMap<>();
     private final Set<String> inFlightTiles = ConcurrentHashMap.newKeySet();
+    private volatile boolean usedFallbackProvider = false;
 
     private final Canvas canvas = new Canvas(800, 480);
     private final Label pinStatsLabel = new Label("0 pinned");
@@ -468,7 +482,10 @@ public class RestroomMapPane extends StackPane {
         // Subtle attribution
         gc.setFont(Font.font("System", FontWeight.NORMAL, 10));
         gc.setFill(darkTheme ? Color.web("#94A3B8", 0.75) : Color.web("#475569", 0.8));
-        gc.fillText("© OpenStreetMap · © CARTO", 10, h - 8);
+        String attribution = usedFallbackProvider
+                ? "© OpenStreetMap contributors · © Esri"
+                : "© OpenStreetMap contributors";
+        gc.fillText(attribution, 10, h - 8);
     }
 
     private void drawPin(GraphicsContext gc, double x, double y, String tierKey, boolean selected) {
@@ -504,33 +521,125 @@ public class RestroomMapPane extends StackPane {
     }
 
     private Image getOrFetchTile(int z, int x, int y) {
-        String cacheKey = (darkTheme ? "d:" : "l:") + z + "/" + x + "/" + y;
-        Image cached = tileCache.get(cacheKey);
-        if (cached != null) return cached;
-        if (!inFlightTiles.add(cacheKey)) return null;
+        String tileKey = z + "/" + x + "/" + y;
+        Image lightCached = lightTileCache.get(tileKey);
+        if (lightCached != null) {
+            return darkTheme
+                    ? darkTileCache.computeIfAbsent(tileKey, k -> createDarkModeTile(lightCached))
+                    : lightCached;
+        }
 
-        String tileUrl = String.format(darkTheme ? DARK_TILE_URL : LIGHT_TILE_URL, z, x, y);
+        Long failedAt = failedTileCooldowns.get(tileKey);
+        if (failedAt != null && (System.currentTimeMillis() - failedAt) < FAILED_TILE_COOLDOWN_MS) {
+            return null;
+        }
+        if (!inFlightTiles.add(tileKey)) return null;
+
         TILE_EXEC.submit(() -> {
             try {
-                HttpRequest req = HttpRequest.newBuilder(URI.create(tileUrl))
-                        .timeout(Duration.ofSeconds(10))
-                        .header("User-Agent", "MayBidetBaDesktop/1.1")
-                        .GET()
-                        .build();
-                HttpResponse<byte[]> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
-                if (resp.statusCode() == 200 && resp.body().length > 0) {
-                    Image img = new Image(new ByteArrayInputStream(resp.body()));
-                    if (!img.isError()) {
-                        tileCache.put(cacheKey, img);
-                        Platform.runLater(this::redraw);
+                Image img = fetchTileImage(String.format(PRIMARY_TILE_URL, z, x, y));
+                if (img == null) {
+                    // Esri World Street Map uses /tile/{z}/{y}/{x} ordering
+                    img = fetchTileImage(String.format(FALLBACK_TILE_URL, z, y, x));
+                    if (img != null) {
+                        usedFallbackProvider = true;
                     }
                 }
+                if (img != null) {
+                    if (lightTileCache.size() >= MAX_CACHED_TILES) {
+                        lightTileCache.clear();
+                        darkTileCache.clear();
+                    }
+                    lightTileCache.put(tileKey, img);
+                    if (darkTheme) {
+                        darkTileCache.put(tileKey, createDarkModeTile(img));
+                    }
+                    failedTileCooldowns.remove(tileKey);
+                    Platform.runLater(this::redraw);
+                } else {
+                    failedTileCooldowns.put(tileKey, System.currentTimeMillis());
+                }
             } catch (Exception ignored) {
+                failedTileCooldowns.put(tileKey, System.currentTimeMillis());
             } finally {
-                inFlightTiles.remove(cacheKey);
+                inFlightTiles.remove(tileKey);
             }
         });
         return null;
+    }
+
+    private static Image fetchTileImage(String tileUrl) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder(URI.create(tileUrl))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("User-Agent", TILE_USER_AGENT)
+                    .header("Accept", "image/png,image/jpeg,image/*")
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            if (resp.statusCode() == 200 && resp.body().length > 0) {
+                Image img = new Image(new ByteArrayInputStream(resp.body()));
+                if (!img.isError() && img.getWidth() > 0 && img.getHeight() > 0) {
+                    return img;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    /**
+     * Converts a standard light street-map tile into a sleek dark-slate tile by inverting
+     * perceptual lightness while preserving hue (equivalent to CSS invert(100%) hue-rotate(180deg))
+     * and gently tinting toward the app's dark slate palette.
+     */
+    static Image createDarkModeTile(Image source) {
+        int w = (int) Math.round(source.getWidth());
+        int h = (int) Math.round(source.getHeight());
+        if (w <= 0 || h <= 0) return source;
+        PixelReader reader = source.getPixelReader();
+        if (reader == null) return source;
+
+        int[] pixels = new int[w * h];
+        reader.getPixels(0, 0, w, h, PixelFormat.getIntArgbInstance(), pixels, 0, w);
+        for (int i = 0; i < pixels.length; i++) {
+            pixels[i] = invertLightnessForDarkMap(pixels[i]);
+        }
+
+        WritableImage darkImg = new WritableImage(w, h);
+        PixelWriter writer = darkImg.getPixelWriter();
+        writer.setPixels(0, 0, w, h, PixelFormat.getIntArgbInstance(), pixels, 0, w);
+        return darkImg;
+    }
+
+    public static int invertLightnessForDarkMap(int argb) {
+        int a = (argb >>> 24) & 0xFF;
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+
+        int max = Math.max(r, Math.max(g, b));
+        int min = Math.min(r, Math.min(g, b));
+        int sum = max + min;
+
+        // Flip HSL lightness while preserving hue: channel' = 255 - (max + min) + channel
+        int nr = 255 - sum + r;
+        int ng = 255 - sum + g;
+        int nb = 255 - sum + b;
+
+        // Blend 12% toward #0F172A (15, 23, 42) so land matches dark slate UI and contrast stays comfortable
+        int outR = Math.max(0, Math.min(255, (nr * 88 + 15 * 12) / 100));
+        int outG = Math.max(0, Math.min(255, (ng * 88 + 23 * 12) / 100));
+        int outB = Math.max(0, Math.min(255, (nb * 88 + 42 * 12) / 100));
+        return (a << 24) | (outR << 16) | (outG << 8) | outB;
+    }
+
+    public static String getPrimaryTileUrlTemplate() {
+        return PRIMARY_TILE_URL;
+    }
+
+    public static String getFallbackTileUrlTemplate() {
+        return FALLBACK_TILE_URL;
     }
 
     private static int tierZOrder(String tierKey) {

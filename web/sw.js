@@ -1,4 +1,4 @@
-const CACHE_NAME = "maybidetba-pwa-v14";
+const CACHE_NAME = "maybidetba-pwa-v15";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -33,8 +33,14 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  // Always hit network for live Supabase REST requests
-  if (url.hostname.endsWith(".supabase.co")) return;
+  // Always hit network directly for live Supabase REST requests and external map tiles
+  if (
+    url.hostname.endsWith(".supabase.co") ||
+    url.hostname === "tile.openstreetmap.org" ||
+    url.hostname === "server.arcgisonline.com"
+  ) {
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

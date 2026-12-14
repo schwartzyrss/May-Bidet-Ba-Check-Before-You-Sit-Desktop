@@ -393,4 +393,9 @@ test("mapView classifies pin tiers, filters mappable coordinates, and builds lig
   assert.equal(meta.feeKind, "free");
   assert.deepEqual(meta.items, ["PWD", "Tissue", "Soap", "Lock"]);
   assert.equal(meta.reviewsText, "5 reviews");
+
+  // Ensure zero-API-key tile providers are configured (no CARTO API-key-gated URLs)
+  assert.ok(mapView.MAP_TILE_CONFIG.primaryUrl.includes("tile.openstreetmap.org"));
+  assert.ok(!mapView.MAP_TILE_CONFIG.primaryUrl.includes("cartocdn.com"));
+  assert.ok(mapView.MAP_TILE_CONFIG.fallbackUrl.includes("arcgisonline.com"));
 });
