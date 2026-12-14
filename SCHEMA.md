@@ -1,9 +1,10 @@
 # May Bidet Ba? — Database Schema Documentation
 
-This project uses an **offline-first dual-database architecture**:
+This project uses an **offline-first dual-database architecture** (plus a browser/WebView local overlay cache for Web PWA & Android Mobile):
 
-1. **Local SQLite (`./data/maybidetba.db`)** — Powers the JavaFX desktop application with instant offline reads/writes, WAL concurrency, deterministic `cloud_id` UUID tracking, and automatic versioned migrations (`src/main/resources/db/migrations/`).
+1. **Local SQLite (`./data/maybidetba.db`)** — Powers the JavaFX desktop application (`v1.1.5`) with instant offline reads/writes, WAL concurrency, deterministic `cloud_id` UUID tracking, and automatic versioned migrations (`src/main/resources/db/migrations/`).
 2. **Supabase PostgreSQL (Cloud Sync, Auth & Ingestion)** — Stores verified community restroom records, raw Facebook provenance posts, reviews, flags, favorites, audit logs, and unified Member profiles with Supabase Auth + Row Level Security (RLS) (`supabase/migrations/`).
+3. **Web PWA & Android WebView Storage (`localStorage`, `sw.js v17`)** — Caches live Supabase snapshots (`mbb_local_restrooms_v1`) and merges device-local contributions (`mbb_local_overlays_v1`) for offline/demo accounts without weakening server-side RLS.
 
 ---
 
@@ -475,14 +476,28 @@ RLS is enabled on **all 8 tables** in `public` (`003_supabase_auth_and_rls.sql` 
 
 - **Paginated PostgREST Sync (Zero 1,000-Row Cutoff):**
   - Both Desktop (`SupabaseSyncService.fetchAllPaginatedRows`) and Web PWA (`fetchAllPaginated` in `web/supabaseClient.js`), plus `pipeline/client_query_example.py`, loop using `Range-Unit: items` and `Range: 0-999`, `1000-1999`, etc. (handling HTTP `206` and end-of-range HTTP `416`) with explicit descending tie-breaker ordering (`order=created_at.desc,id.desc`, `ingested_at.desc,id.desc` for `source_posts`, `created_at.desc,restroom_id.desc` for `user_favorites`).
-- **Desktop & Web Client JWT + Secret Hygiene:**
+- **Desktop, Web & Android Client JWT + Secret Hygiene:**
   - Clients strictly accept only `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) and reject `sb_secret_...` / `service_role`.
-  - Authenticated writes automatically refresh expiring Supabase Auth tokens and send `Authorization: Bearer <user_jwt>` + `auth_user_id`. Unauthenticated Desktop Guest startup sync runs public `SELECT` pulls only and skips cloud pushes cleanly.
-  - Python ingestion & geocoding scripts (`pipeline/ingest_verified_batch.py`, `pipeline/seed_supabase.py`, `pipeline/geocode_venues.py`, `pipeline/push_sqlite_to_supabase.py`) load `SUPABASE_SECRET_KEY` strictly from local `.env` — never bundled into Desktop or Web builds.
+  - Authenticated writes derive `auth_user_id` directly from the active Supabase Auth JWT `sub` claim (guaranteed to match `auth.uid()`), automatically refresh expiring tokens (including one forced retry on HTTP `401`/`403`), and send `Authorization: Bearer <user_jwt>`. Unauthenticated Desktop Guest startup sync runs public `SELECT` pulls only and skips cloud pushes cleanly.
+  - Supports **Email + Password**, passwordless **Magic Link** (`/auth/v1/otp`), and in-app **6-digit Email OTP verification** (`/auth/v1/verify`). Redirect URLs route to the live web origin (`PUBLIC_WEB_URL`) on Web and `maybidetba://auth-callback` on the Android APK (configure `Site URL` and `Redirect URLs` in Supabase Dashboard -> Authentication -> URL Configuration).
+  - Python ingestion & geocoding scripts (`pipeline/ingest_verified_batch.py`, `pipeline/seed_supabase.py`, `pipeline/geocode_venues.py`, `pipeline/push_sqlite_to_supabase.py`) load `SUPABASE_SECRET_KEY` strictly from local `.env` — never bundled into Desktop, Web, or Android builds.
 
 ---
 
-## 3. SQLite <-> Supabase Enum Mapping
+## 3. Web PWA & Android Mobile Client Storage (`localStorage`)
+
+The Web PWA and Android Mobile APK (`web/supabaseClient.js`) maintain strict server-side PostgreSQL RLS while still letting offline/demo accounts (`contributor` / local usernames) test reviews, flags, check-ins, and new restrooms seamlessly:
+
+| Storage Key | Purpose | Merge / Sync Behavior |
+| :--- | :--- | :--- |
+| `mbb_local_restrooms_v1` | Cached snapshot of the latest `fetchAllRestrooms()` response (or offline `DEMO_SEED`) | Refreshed on every live Supabase fetch; serves instant offline fallback |
+| `mbb_local_overlays_v1` | Device-local overlay store (`restrooms`, `reviewsByRestroom`, `flagsByRestroom`, `checkinsByRestroom`) | Automatically merged on top of live Supabase reads (`mergeLocalOverlays`) for `local` member sessions and `401`/`42501` fallback saves; supports deleting local `local-rev-*` / `local-flag-*` items |
+| `mbb_active_member_v1` | Active member session (`authProvider`: `"supabase"` or `"local"`, `userId`, `accessToken`, `refreshToken`, `expiresAt`) | Cloud sessions auto-refresh via `/auth/v1/token?grant_type=refresh_token` |
+| `mbb_favorites_v1` | Per-username favorited restroom IDs | Merged bidirectionally with `public.user_favorites` when signed in with Supabase Auth |
+
+---
+
+## 4. SQLite <-> Supabase Enum Mapping
 
 | Concept | Local SQLite Value | Supabase PostgreSQL Value |
 | :--- | :--- | :--- |
