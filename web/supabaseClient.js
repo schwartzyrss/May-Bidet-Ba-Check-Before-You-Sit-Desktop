@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
   URL: "mbb_supabase_url",
   PUB_KEY: "mbb_supabase_pub_key",
   LOCAL_DATA: "mbb_local_restrooms_v1",
+  LOCAL_OVERLAYS: "mbb_local_overlays_v1",
   MEMBERS: "mbb_local_members_v1",
   SESSION: "mbb_active_member_v1",
   FAVORITES: "mbb_favorites_v1"
@@ -220,12 +221,101 @@ function buildHeaders(pubKey, preferMode = false, accessTokenOverride = null) {
   return headers;
 }
 
+function isLocalMemberSession(session) {
+  return Boolean(session && session.authProvider === "local" && session.username);
+}
+
+function loadLocalOverlays() {
+  const empty = { restrooms: [], reviewsByRestroom: {}, flagsByRestroom: {}, checkinsByRestroom: {} };
+  const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_OVERLAYS);
+  if (!raw) return empty;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      restrooms: Array.isArray(parsed?.restrooms) ? parsed.restrooms : [],
+      reviewsByRestroom: parsed?.reviewsByRestroom && typeof parsed.reviewsByRestroom === "object" ? parsed.reviewsByRestroom : {},
+      flagsByRestroom: parsed?.flagsByRestroom && typeof parsed.flagsByRestroom === "object" ? parsed.flagsByRestroom : {},
+      checkinsByRestroom: parsed?.checkinsByRestroom && typeof parsed.checkinsByRestroom === "object" ? parsed.checkinsByRestroom : {}
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function saveLocalOverlays(overlays) {
+  localStorage.setItem(STORAGE_KEYS.LOCAL_OVERLAYS, JSON.stringify(overlays));
+}
+
+function mergeLocalOverlays(items) {
+  const overlays = loadLocalOverlays();
+  const baseList = Array.isArray(items) ? items : [];
+  const seenIds = new Set(baseList.map((r) => r.id));
+  const combined = [
+    ...overlays.restrooms.filter((r) => r && r.id && !seenIds.has(r.id)).map((r) => ({ ...r })),
+    ...baseList.map((r) => ({ ...r }))
+  ];
+
+  return combined.map((r) => {
+    const localReviews = overlays.reviewsByRestroom[r.id] || [];
+    const localFlags = overlays.flagsByRestroom[r.id] || [];
+    const checkin = overlays.checkinsByRestroom[r.id];
+
+    const existingRevIds = new Set((r.reviews || []).map((x) => x.id).filter(Boolean));
+    const mergedReviews = [
+      ...localReviews.filter((x) => !x.id || !existingRevIds.has(x.id)),
+      ...(r.reviews || [])
+    ];
+
+    const existingFlagIds = new Set((r.flags || []).map((x) => x.id).filter(Boolean));
+    const mergedFlags = [
+      ...localFlags.filter((x) => !x.id || !existingFlagIds.has(x.id)),
+      ...(r.flags || [])
+    ];
+
+    let verificationStatus = r.verification_status;
+    let lastVerifiedAt = r.last_verified_at;
+    if (checkin?.last_verified_at) {
+      const localTs = Date.parse(checkin.last_verified_at) || 0;
+      const remoteTs = Date.parse(lastVerifiedAt || "") || 0;
+      if (localTs >= remoteTs) {
+        lastVerifiedAt = checkin.last_verified_at;
+        if (verificationStatus === "NEEDS_RECHECK") {
+          verificationStatus = "VERIFIED";
+        }
+      }
+    }
+
+    return {
+      ...r,
+      verification_status: verificationStatus,
+      last_verified_at: lastVerifiedAt,
+      reviews: mergedReviews,
+      flags: mergedFlags
+    };
+  });
+}
+
+function decodeJwtSubject(token) {
+  try {
+    const parts = String(token || "").split(".");
+    if (parts.length !== 3) return null;
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = typeof atob === "function"
+      ? atob(b64)
+      : Buffer.from(b64, "base64").toString("utf8");
+    return JSON.parse(json)?.sub || null;
+  } catch {
+    return null;
+  }
+}
+
 async function requireCloudAuthSession(actionLabel) {
   const session = await refreshCloudSessionIfNeeded();
-  if (!session || session.authProvider !== "supabase" || !session.accessToken || !session.userId) {
+  const userId = session?.userId || decodeJwtSubject(session?.accessToken);
+  if (!session || session.authProvider !== "supabase" || !session.accessToken || !userId) {
     throw new Error(`Sign in with a cloud email account to ${actionLabel}.`);
   }
-  return session;
+  return userId !== session.userId ? { ...session, userId } : session;
 }
 
 export async function fetchAllPaginated(endpointUrl, headers, options = {}) {
@@ -379,7 +469,7 @@ function saveLocalStore(items) {
 
 export async function fetchAllRestrooms(options = {}) {
   if (!isSupabaseConnected()) {
-    return { mode: "DEMO", items: loadLocalStore() };
+    return { mode: "DEMO", items: mergeLocalOverlays(loadLocalStore()) };
   }
 
   const { url, pubKey } = getSupabaseConfig();
@@ -470,7 +560,7 @@ export async function fetchAllRestrooms(options = {}) {
   });
 
   saveLocalStore(mapped);
-  return { mode: "SUPABASE", items: mapped };
+  return { mode: "SUPABASE", items: mergeLocalOverlays(mapped) };
 }
 
 function groupBy(list, key) {
@@ -533,9 +623,10 @@ export async function createRestroomEntry(payload) {
   const canonicalKey = slugify(`${venueName} ${cloudCity || ""}`);
   const supabaseGender = mapUiGenderToSupabase(payload.gender_access);
 
-  if (!isSupabaseConnected()) {
-    const all = loadLocalStore();
-    const dup = all.find((existing) => {
+  const activeMember = getActiveMember();
+  if (!isSupabaseConnected() || isLocalMemberSession(activeMember)) {
+    const existingAll = mergeLocalOverlays(loadLocalStore());
+    const dup = existingAll.find((existing) => {
       const exCity = (existing.city || "").trim();
       const exCloudCity = !exCity || exCity.toLowerCase() === "unspecified" ? null : exCity;
       const exKey = slugify(`${existing.venue_name || ""} ${exCloudCity || ""}`);
@@ -579,10 +670,19 @@ export async function createRestroomEntry(payload) {
       last_verified_at: new Date().toISOString(),
       reviews: [],
       flags: [],
-      source_posts: []
+      source_posts: [],
+      _local: true,
+      _savedScope: "local"
     };
-    all.unshift(created);
-    saveLocalStore(all);
+    if (isSupabaseConnected()) {
+      const overlays = loadLocalOverlays();
+      overlays.restrooms = [created, ...overlays.restrooms];
+      saveLocalOverlays(overlays);
+    } else {
+      const all = loadLocalStore();
+      all.unshift(created);
+      saveLocalStore(all);
+    }
     return created;
   }
 
@@ -680,14 +780,37 @@ export async function submitReviewEntry(restroom, review, member) {
     visited_date: new Date().toISOString().slice(0, 10)
   };
 
-  if (!isSupabaseConnected()) {
-    const all = loadLocalStore();
-    const target = all.find((x) => x.id === restroom.id);
-    if (target) {
-      target.reviews = [newReview, ...(target.reviews || [])];
-      saveLocalStore(all);
+  const activeMember = getActiveMember();
+  const isLocalTarget = String(restroom.id || "").startsWith("local-") || String(restroom.id || "").startsWith("demo-");
+  if (!isSupabaseConnected() || isLocalMemberSession(activeMember) || isLocalTarget) {
+    const localReview = {
+      ...newReview,
+      id: `local-rev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      _local: true
+    };
+    if (isSupabaseConnected()) {
+      const overlays = loadLocalOverlays();
+      const existing = overlays.reviewsByRestroom[restroom.id] || [];
+      const dup = existing.some(
+        (x) =>
+          x.reviewer_name === localReview.reviewer_name &&
+          x.visited_date === localReview.visited_date &&
+          x.field_notes === localReview.field_notes
+      );
+      if (dup) {
+        throw new Error("You already submitted this exact review today.");
+      }
+      overlays.reviewsByRestroom[restroom.id] = [localReview, ...existing];
+      saveLocalOverlays(overlays);
+    } else {
+      const all = loadLocalStore();
+      const target = all.find((x) => x.id === restroom.id);
+      if (target) {
+        target.reviews = [localReview, ...(target.reviews || [])];
+        saveLocalStore(all);
+      }
     }
-    return;
+    return { savedScope: "local", review: localReview };
   }
 
   const session = await requireCloudAuthSession("submit a review");
@@ -712,10 +835,29 @@ export async function submitReviewEntry(restroom, review, member) {
     const detail = errBody?.message || errBody?.details || errBody?.error || "";
     throw new Error(detail ? `Failed saving review: ${detail}` : `Failed saving review (HTTP ${resp.status})`);
   }
+  return { savedScope: "cloud" };
 }
 
 export async function deleteReviewEntry(reviewId) {
-  if (!reviewId || !isSupabaseConnected()) return;
+  if (!reviewId) return;
+  if (String(reviewId).startsWith("local-rev-")) {
+    const overlays = loadLocalOverlays();
+    for (const rid of Object.keys(overlays.reviewsByRestroom)) {
+      overlays.reviewsByRestroom[rid] = (overlays.reviewsByRestroom[rid] || []).filter((x) => x.id !== reviewId);
+    }
+    saveLocalOverlays(overlays);
+    const all = loadLocalStore();
+    let changed = false;
+    for (const item of all) {
+      if (Array.isArray(item.reviews) && item.reviews.some((x) => x.id === reviewId)) {
+        item.reviews = item.reviews.filter((x) => x.id !== reviewId);
+        changed = true;
+      }
+    }
+    if (changed) saveLocalStore(all);
+    return;
+  }
+  if (!isSupabaseConnected()) return;
   const session = await requireCloudAuthSession("delete your review");
   const { url, pubKey } = getSupabaseConfig();
   const resp = await fetch(
@@ -730,15 +872,26 @@ export async function deleteReviewEntry(reviewId) {
 
 export async function confirmStillWorkingEntry(restroom) {
   const nowIso = new Date().toISOString();
-  if (!isSupabaseConnected()) {
-    const all = loadLocalStore();
-    const target = all.find((x) => x.id === restroom.id);
-    if (target) {
-      target.verification_status = "VERIFIED";
-      target.last_verified_at = nowIso;
-      saveLocalStore(all);
+  const activeMember = getActiveMember();
+  const isLocalTarget = String(restroom.id || "").startsWith("local-") || String(restroom.id || "").startsWith("demo-");
+  if (!isSupabaseConnected() || isLocalMemberSession(activeMember) || isLocalTarget) {
+    if (isSupabaseConnected()) {
+      const overlays = loadLocalOverlays();
+      overlays.checkinsByRestroom[restroom.id] = {
+        verification_status: "VERIFIED",
+        last_verified_at: nowIso
+      };
+      saveLocalOverlays(overlays);
+    } else {
+      const all = loadLocalStore();
+      const target = all.find((x) => x.id === restroom.id);
+      if (target) {
+        target.verification_status = "VERIFIED";
+        target.last_verified_at = nowIso;
+        saveLocalStore(all);
+      }
     }
-    return;
+    return { savedScope: "local" };
   }
   const session = await requireCloudAuthSession("confirm this restroom is still working");
   const { url, pubKey } = getSupabaseConfig();
@@ -749,6 +902,7 @@ export async function confirmStillWorkingEntry(restroom) {
     body: JSON.stringify({ p_restroom_id: restroom.id })
   });
   if (!resp.ok) throw new Error(await readSupabaseError(resp, "Check-in failed"));
+  return { savedScope: "cloud" };
 }
 
 export async function flagIssueEntry(restroom, issueType, details, member) {
@@ -761,14 +915,37 @@ export async function flagIssueEntry(restroom, issueType, details, member) {
     created_at: new Date().toISOString()
   };
 
-  if (!isSupabaseConnected()) {
-    const all = loadLocalStore();
-    const target = all.find((x) => x.id === restroom.id);
-    if (target) {
-      target.flags = [flag, ...(target.flags || [])];
-      saveLocalStore(all);
+  const activeMember = getActiveMember();
+  const isLocalTarget = String(restroom.id || "").startsWith("local-") || String(restroom.id || "").startsWith("demo-");
+  if (!isSupabaseConnected() || isLocalMemberSession(activeMember) || isLocalTarget) {
+    const localFlag = {
+      ...flag,
+      id: `local-flag-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      _local: true
+    };
+    if (isSupabaseConnected()) {
+      const overlays = loadLocalOverlays();
+      const existing = overlays.flagsByRestroom[restroom.id] || [];
+      const dup = existing.some(
+        (x) =>
+          x.reporter_name === localFlag.reporter_name &&
+          x.issue_type === localFlag.issue_type &&
+          x.details === localFlag.details
+      );
+      if (dup) {
+        throw new Error("You already submitted this exact status report.");
+      }
+      overlays.flagsByRestroom[restroom.id] = [localFlag, ...existing];
+      saveLocalOverlays(overlays);
+    } else {
+      const all = loadLocalStore();
+      const target = all.find((x) => x.id === restroom.id);
+      if (target) {
+        target.flags = [localFlag, ...(target.flags || [])];
+        saveLocalStore(all);
+      }
     }
-    return;
+    return { savedScope: "local", flag: localFlag };
   }
 
   const session = await requireCloudAuthSession("flag an issue");
@@ -797,10 +974,29 @@ export async function flagIssueEntry(restroom, issueType, details, member) {
     const detail = errBody?.message || errBody?.details || errBody?.error || "";
     throw new Error(detail ? `Flag failed: ${detail}` : `Flag failed (HTTP ${resp.status})`);
   }
+  return { savedScope: "cloud" };
 }
 
 export async function deleteFlagEntry(flagId) {
-  if (!flagId || !isSupabaseConnected()) return;
+  if (!flagId) return;
+  if (String(flagId).startsWith("local-flag-")) {
+    const overlays = loadLocalOverlays();
+    for (const rid of Object.keys(overlays.flagsByRestroom)) {
+      overlays.flagsByRestroom[rid] = (overlays.flagsByRestroom[rid] || []).filter((x) => x.id !== flagId);
+    }
+    saveLocalOverlays(overlays);
+    const all = loadLocalStore();
+    let changed = false;
+    for (const item of all) {
+      if (Array.isArray(item.flags) && item.flags.some((x) => x.id === flagId)) {
+        item.flags = item.flags.filter((x) => x.id !== flagId);
+        changed = true;
+      }
+    }
+    if (changed) saveLocalStore(all);
+    return;
+  }
+  if (!isSupabaseConnected()) return;
   const session = await requireCloudAuthSession("delete your flag");
   const { url, pubKey } = getSupabaseConfig();
   const resp = await fetch(

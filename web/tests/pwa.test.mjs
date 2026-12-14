@@ -399,3 +399,94 @@ test("mapView classifies pin tiers, filters mappable coordinates, and builds lig
   assert.ok(!mapView.MAP_TILE_CONFIG.primaryUrl.includes("cartocdn.com"));
   assert.ok(mapView.MAP_TILE_CONFIG.fallbackUrl.includes("arcgisonline.com"));
 });
+
+test("local member account (e.g., contributor) can submit reviews, flags, check-ins, and restrooms while Supabase is live", async () => {
+  memStorage.clear();
+  client.saveSupabaseConfig("https://example.supabase.co", "sb_publishable_test_key");
+
+  const member = await client.signInMember("contributor", "contrib123");
+  assert.equal(member.authProvider, "local");
+  assert.equal(member.displayName, "Juan Dela Cruz");
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/restrooms?")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [{
+          id: "cloud-cr-1",
+          venue_id: "cloud-v-1",
+          location_detail: "2F Near Food Court",
+          gender_access: "BOTH_SEPARATE",
+          bidet_status: "YES",
+          water_pressure: "STRONG",
+          verification_status: "NEEDS_RECHECK",
+          last_verified_at: "2025-01-01T00:00:00Z",
+          created_at: "2025-01-01T00:00:00Z",
+          venues: { id: "cloud-v-1", name: "SM Megamall", city: "Mandaluyong", province_or_region: "Metro Manila" }
+        }]
+      };
+    }
+    return { ok: true, status: 200, json: async () => [] };
+  };
+
+  try {
+    const target = { id: "cloud-cr-1", venue_name: "SM Megamall" };
+
+    const revRes = await client.submitReviewEntry(
+      target,
+      { poopability: 4, cleanliness: 4, pressure: 4, crowd: "MODERATE", notes: "Nice good pressure!" },
+      member
+    );
+    assert.equal(revRes.savedScope, "local");
+    assert.ok(revRes.review.id.startsWith("local-rev-"));
+
+    const flagRes = await client.flagIssueEntry(target, "NO_TISSUE", "Empty dispenser", member);
+    assert.equal(flagRes.savedScope, "local");
+    assert.ok(flagRes.flag.id.startsWith("local-flag-"));
+
+    const checkinRes = await client.confirmStillWorkingEntry(target);
+    assert.equal(checkinRes.savedScope, "local");
+
+    const newCr = await client.createRestroomEntry({
+      venue_name: "Robinsons Galleria",
+      venue_category: "MALL",
+      city: "Quezon City",
+      province: "Metro Manila",
+      floor_level: "3F",
+      landmark_hint: "Near Cinema",
+      gender_access: "BOTH_SEPARATE",
+      bidet_status: "WORKING",
+      fee_php: 0,
+      has_tissue: true,
+      has_soap: true,
+      has_working_lock: true,
+      has_aircon: true,
+      is_pwd_accessible: true
+    });
+    assert.equal(newCr._savedScope, "local");
+
+    // Live Supabase fetch must merge all local member submissions seamlessly
+    const loaded = await client.fetchAllRestrooms();
+    assert.equal(loaded.mode, "SUPABASE");
+    assert.equal(loaded.items.length, 2);
+    const cloudRow = loaded.items.find((x) => x.id === "cloud-cr-1");
+    assert.equal(cloudRow.reviews.length, 1);
+    assert.equal(cloudRow.reviews[0].field_notes, "Nice good pressure!");
+    assert.equal(cloudRow.flags.length, 1);
+    assert.equal(cloudRow.verification_status, "VERIFIED");
+
+    // Local review & flag deletion must work cleanly
+    await client.deleteReviewEntry(revRes.review.id);
+    await client.deleteFlagEntry(flagRes.flag.id);
+    const afterDelete = await client.fetchAllRestrooms();
+    const updatedRow = afterDelete.items.find((x) => x.id === "cloud-cr-1");
+    assert.equal(updatedRow.reviews.length, 0);
+    assert.equal(updatedRow.flags.length, 0);
+  } finally {
+    globalThis.fetch = origFetch;
+    memStorage.clear();
+  }
+});

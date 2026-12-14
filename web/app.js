@@ -235,7 +235,7 @@ function syncMemberUi() {
     $("memberProviderPill").textContent = isCloud ? "Cloud Member" : "Local Member";
     $("memberUserSub").textContent = isCloud
       ? `${state.member.email || "@" + state.member.username} · Synced across Desktop & Mobile`
-      : `@${state.member.username} · Offline Member Account`;
+      : `@${state.member.username} · Saved on this device (sign in with email for cloud sync)`;
     $("memberFavCount").textContent = String(state.favorites.size);
     $("memberSyncState").textContent = isCloud ? "Supabase Auth" : "Local Device";
   }
@@ -533,9 +533,13 @@ function renderDetail(id) {
     </div>`;
 
   const myUserId = state.member?.userId || null;
+  const myUsername = state.member?.username || null;
   const feedParts = [];
   for (const fl of r.flags || []) {
-    const canDelete = Boolean(myUserId && fl.id && fl.auth_user_id === myUserId);
+    const canDelete = Boolean(
+      (myUserId && fl.id && fl.auth_user_id === myUserId) ||
+      (myUsername && fl._local && fl.id && fl.reporter_username === myUsername)
+    );
     feedParts.push(`
       <div class="flag-item">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -554,7 +558,10 @@ function renderDetail(id) {
       </div>`);
   }
   for (const rev of r.reviews || []) {
-    const canDelete = Boolean(myUserId && rev.id && rev.auth_user_id === myUserId);
+    const canDelete = Boolean(
+      (myUserId && rev.id && rev.auth_user_id === myUserId) ||
+      (myUsername && rev._local && rev.id && rev.reviewer_username === myUsername)
+    );
     feedParts.push(`
       <div class="review-item">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -1279,9 +1286,13 @@ function wireEvents() {
     const r = state.restrooms.find((x) => x.id === state.selectedId);
     if (!r) return;
     try {
-      await confirmStillWorkingEntry(r);
+      const res = await confirmStillWorkingEntry(r);
       await reloadData();
-      showToast(`Checked in! Confirmed ${r.venue_name} is still working.`);
+      showToast(
+        res?.savedScope === "local"
+          ? `Checked in on this device! Confirmed ${r.venue_name} is still working.`
+          : `Checked in! Confirmed ${r.venue_name} is still working.`
+      );
     } catch (err) {
       showToast(err.message);
     }
@@ -1292,11 +1303,11 @@ function wireEvents() {
     const r = state.restrooms.find((x) => x.id === state.selectedId);
     if (!r || !state.member) return;
     try {
-      await flagIssueEntry(r, $("flagType").value, $("flagDetails").value, state.member);
+      const res = await flagIssueEntry(r, $("flagType").value, $("flagDetails").value, state.member);
       $("flagDetails").value = "";
       $("flagForm").classList.add("hidden");
       await reloadData();
-      showToast("Issue flagged and saved.");
+      showToast(res?.savedScope === "local" ? "Issue flagged and saved on this device." : "Issue flagged and synced.");
     } catch (err) {
       showToast(err.message);
     }
@@ -1315,7 +1326,7 @@ function wireEvents() {
     const r = state.restrooms.find((x) => x.id === state.selectedId);
     if (!r || !state.member) return;
     try {
-      await submitReviewEntry(r, {
+      const res = await submitReviewEntry(r, {
         poopability: $("revPoop").value,
         cleanliness: $("revClean").value,
         pressure: $("revPress").value,
@@ -1324,7 +1335,7 @@ function wireEvents() {
       }, state.member);
       $("revNotes").value = "";
       await reloadData();
-      showToast("Field review submitted!");
+      showToast(res?.savedScope === "local" ? "Field review saved on this device!" : "Field review submitted!");
     } catch (err) {
       showToast(err.message);
     }
@@ -1347,7 +1358,7 @@ function wireEvents() {
     e.preventDefault();
     if (!state.member) return switchView("viewAccount");
     try {
-      await createRestroomEntry({
+      const created = await createRestroomEntry({
         venue_name: $("addVenue").value.trim(),
         venue_category: $("addCategory").value,
         city: $("addCity").value.trim(),
@@ -1375,7 +1386,7 @@ function wireEvents() {
       $("addGpsLabel").textContent = "";
       await reloadData();
       switchView("viewFinder");
-      showToast("Restroom saved and synced!");
+      showToast(created?._savedScope === "local" ? "Restroom saved on this device!" : "Restroom saved and synced!");
     } catch (err) {
       showToast(err.message);
     }
