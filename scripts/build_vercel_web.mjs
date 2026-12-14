@@ -25,6 +25,12 @@ if (publishableKey.startsWith("sb_secret_") || publishableKey.startsWith("servic
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.cpSync(srcDir, outDir, { recursive: true });
 
+const publicWebUrl = (
+  process.env.PUBLIC_WEB_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
+  "https://may-bidet-ba-check-before-you-sit-d-six.vercel.app"
+).trim().replace(/\/+$/, "");
+
 if (publishableKey) {
   const configContent = [
     "// Auto-generated during Vercel deploy (publishable key only — never secret key)",
@@ -32,6 +38,7 @@ if (publishableKey) {
       {
         SUPABASE_URL: supabaseUrl,
         SUPABASE_PUBLISHABLE_KEY: publishableKey,
+        PUBLIC_WEB_URL: publicWebUrl,
       },
       null,
       2

@@ -20,6 +20,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
@@ -27,6 +28,9 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
@@ -48,9 +52,26 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF0B1120);
+
         webView = new WebView(this);
         webView.setBackgroundColor(0xFF0B1120);
-        setContentView(webView);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        setContentView(root);
+
+        // Enforce Android 15 (SDK 35) edge-to-edge safe insets so status bar, 3-button nav bar,
+        // and soft keyboard never overlap bottom sheets or submit buttons.
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime()
+            );
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -124,11 +145,43 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        if (savedInstanceState != null) {
+        String initialUrl = resolveUrlFromIntent(getIntent());
+        if (initialUrl != null) {
+            webView.loadUrl(initialUrl);
+        } else if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
             webView.loadUrl(ENTRY_URL);
         }
+    }
+
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String callbackUrl = resolveUrlFromIntent(intent);
+        if (callbackUrl != null && webView != null) {
+            webView.loadUrl(callbackUrl);
+        }
+    }
+
+    private String resolveUrlFromIntent(Intent intent) {
+        if (intent == null) return null;
+        Uri data = intent.getData();
+        if (data == null) return null;
+        if ("maybidetba".equalsIgnoreCase(data.getScheme()) && "auth-callback".equalsIgnoreCase(data.getHost())) {
+            String fragment = data.getEncodedFragment();
+            String query = data.getEncodedQuery();
+            StringBuilder target = new StringBuilder(ENTRY_URL);
+            if (query != null && !query.isEmpty()) {
+                target.append("?").append(query);
+            }
+            if (fragment != null && !fragment.isEmpty()) {
+                target.append("#").append(fragment);
+            }
+            return target.toString();
+        }
+        return null;
     }
 
     private boolean hasLocationPermission() {

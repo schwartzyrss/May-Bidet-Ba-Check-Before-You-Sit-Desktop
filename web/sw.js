@@ -1,4 +1,4 @@
-const CACHE_NAME = "maybidetba-pwa-v16";
+const CACHE_NAME = "maybidetba-pwa-v17";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -42,18 +42,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
+  // Network-first for same-origin app shell so deployments take effect immediately (offline cache fallback)
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request)
         .then((res) => {
-          if (res && res.ok && url.origin === self.location.origin) {
+          if (res && res.ok) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return res;
         })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
 });

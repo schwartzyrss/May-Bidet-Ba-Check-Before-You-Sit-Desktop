@@ -222,7 +222,41 @@ function buildHeaders(pubKey, preferMode = false, accessTokenOverride = null) {
 }
 
 function isLocalMemberSession(session) {
-  return Boolean(session && session.authProvider === "local" && session.username);
+  return Boolean(session && session.username && (session.authProvider !== "supabase" || !session.accessToken));
+}
+
+function isRlsOrAuthRejection(status, errBody) {
+  const code = String(errBody?.code || "");
+  const msg = String(errBody?.message || errBody?.details || errBody?.error || "").toLowerCase();
+  return (
+    status === 401 ||
+    status === 403 ||
+    code === "42501" ||
+    msg.includes("row-level security") ||
+    msg.includes("jwt")
+  );
+}
+
+export function getAuthRedirectUrl() {
+  const defaults = (typeof window !== "undefined" && window.MAYBIDETBA_CONFIG) || {};
+  const publicWebUrl = (defaults.PUBLIC_WEB_URL || "").trim().replace(/\/+$/, "");
+
+  if (typeof window !== "undefined") {
+    const host = (window.location?.hostname || "").toLowerCase();
+    const protocol = (window.location?.protocol || "").toLowerCase();
+    // Native Android APK (WebViewAssetLoader) uses a custom deep-link scheme so tapping a link returns to the app
+    if (window.MayBidetBaAndroid || host === "appassets.androidplatform.net") {
+      return "maybidetba://auth-callback";
+    }
+    if ((protocol === "https:" || protocol === "http:") && host && host !== "localhost" && host !== "127.0.0.1") {
+      return `${window.location.origin}${window.location.pathname || "/"}`;
+    }
+  }
+  if (publicWebUrl) return publicWebUrl;
+  if (typeof window !== "undefined" && window.location?.origin && window.location?.pathname) {
+    return `${window.location.origin}${window.location.pathname}`;
+  }
+  return undefined;
 }
 
 function loadLocalOverlays() {
@@ -309,9 +343,9 @@ function decodeJwtSubject(token) {
   }
 }
 
-async function requireCloudAuthSession(actionLabel) {
-  const session = await refreshCloudSessionIfNeeded();
-  const userId = session?.userId || decodeJwtSubject(session?.accessToken);
+async function requireCloudAuthSession(actionLabel, forceRefresh = false) {
+  const session = await refreshCloudSessionIfNeeded(forceRefresh);
+  const userId = decodeJwtSubject(session?.accessToken) || session?.userId || null;
   if (!session || session.authProvider !== "supabase" || !session.accessToken || !userId) {
     throw new Error(`Sign in with a cloud email account to ${actionLabel}.`);
   }
@@ -813,24 +847,41 @@ export async function submitReviewEntry(restroom, review, member) {
     return { savedScope: "local", review: localReview };
   }
 
-  const session = await requireCloudAuthSession("submit a review");
+  let session = await requireCloudAuthSession("submit a review");
   const { url, pubKey } = getSupabaseConfig();
-  const headers = buildHeaders(pubKey, "insert", session.accessToken);
   const reviewKey = await sha256Hex(`${restroom.id}|${newReview.reviewer_name}|${newReview.visited_date}|${newReview.field_notes}`);
-  const resp = await fetch(`${url}/rest/v1/reviews`, {
+
+  const sendReview = (s) => fetch(`${url}/rest/v1/reviews`, {
     method: "POST",
-    headers,
+    headers: buildHeaders(pubKey, "insert", s.accessToken),
     body: JSON.stringify([{
       ...newReview,
       restroom_id: restroom.id,
       review_key: reviewKey,
-      auth_user_id: session.userId
+      auth_user_id: s.userId
     }])
   });
+
+  let resp = await sendReview(session);
+  if (!resp.ok && (resp.status === 401 || resp.status === 403) && session.refreshToken) {
+    session = await requireCloudAuthSession("submit a review", true);
+    resp = await sendReview(session);
+  }
   if (!resp.ok) {
     const errBody = await readSupabaseErrorPayload(resp);
     if (resp.status === 409 || errBody?.code === "23505") {
       throw new Error("You already submitted this exact review today.");
+    }
+    if (isRlsOrAuthRejection(resp.status, errBody)) {
+      const localReview = {
+        ...newReview,
+        id: `local-rev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        _local: true
+      };
+      const overlays = loadLocalOverlays();
+      overlays.reviewsByRestroom[restroom.id] = [localReview, ...(overlays.reviewsByRestroom[restroom.id] || [])];
+      saveLocalOverlays(overlays);
+      return { savedScope: "local_fallback", review: localReview };
     }
     const detail = errBody?.message || errBody?.details || errBody?.error || "";
     throw new Error(detail ? `Failed saving review: ${detail}` : `Failed saving review (HTTP ${resp.status})`);
@@ -893,15 +944,32 @@ export async function confirmStillWorkingEntry(restroom) {
     }
     return { savedScope: "local" };
   }
-  const session = await requireCloudAuthSession("confirm this restroom is still working");
+  let session = await requireCloudAuthSession("confirm this restroom is still working");
   const { url, pubKey } = getSupabaseConfig();
-  const headers = buildHeaders(pubKey, false, session.accessToken);
-  const resp = await fetch(`${url}/rest/v1/rpc/confirm_restroom_working`, {
+  const sendCheckIn = (s) => fetch(`${url}/rest/v1/rpc/confirm_restroom_working`, {
     method: "POST",
-    headers,
+    headers: buildHeaders(pubKey, false, s.accessToken),
     body: JSON.stringify({ p_restroom_id: restroom.id })
   });
-  if (!resp.ok) throw new Error(await readSupabaseError(resp, "Check-in failed"));
+  let resp = await sendCheckIn(session);
+  if (!resp.ok && (resp.status === 401 || resp.status === 403) && session.refreshToken) {
+    session = await requireCloudAuthSession("confirm this restroom is still working", true);
+    resp = await sendCheckIn(session);
+  }
+  if (!resp.ok) {
+    const errBody = await readSupabaseErrorPayload(resp);
+    if (isRlsOrAuthRejection(resp.status, errBody)) {
+      const overlays = loadLocalOverlays();
+      overlays.checkinsByRestroom[restroom.id] = {
+        verification_status: "VERIFIED",
+        last_verified_at: nowIso
+      };
+      saveLocalOverlays(overlays);
+      return { savedScope: "local_fallback" };
+    }
+    const detail = errBody?.message || errBody?.details || errBody?.error || "";
+    throw new Error(detail ? `Check-in failed: ${detail}` : `Check-in failed (HTTP ${resp.status})`);
+  }
   return { savedScope: "cloud" };
 }
 
@@ -948,13 +1016,12 @@ export async function flagIssueEntry(restroom, issueType, details, member) {
     return { savedScope: "local", flag: localFlag };
   }
 
-  const session = await requireCloudAuthSession("flag an issue");
+  let session = await requireCloudAuthSession("flag an issue");
   const { url, pubKey } = getSupabaseConfig();
-  const headers = buildHeaders(pubKey, "insert", session.accessToken);
   const reportKey = await sha256Hex(`${restroom.id}|${flag.reporter_name}|${flag.issue_type}|${flag.details}`);
-  const resp = await fetch(`${url}/rest/v1/status_reports`, {
+  const sendFlag = (s) => fetch(`${url}/rest/v1/status_reports`, {
     method: "POST",
-    headers,
+    headers: buildHeaders(pubKey, "insert", s.accessToken),
     body: JSON.stringify([{
       report_key: reportKey,
       restroom_id: restroom.id,
@@ -963,13 +1030,29 @@ export async function flagIssueEntry(restroom, issueType, details, member) {
       issue_type: flag.issue_type,
       details: flag.details,
       status: "OPEN",
-      auth_user_id: session.userId
+      auth_user_id: s.userId
     }])
   });
+  let resp = await sendFlag(session);
+  if (!resp.ok && (resp.status === 401 || resp.status === 403) && session.refreshToken) {
+    session = await requireCloudAuthSession("flag an issue", true);
+    resp = await sendFlag(session);
+  }
   if (!resp.ok) {
     const errBody = await readSupabaseErrorPayload(resp);
     if (resp.status === 409 || errBody?.code === "23505") {
       throw new Error("You already submitted this exact status report.");
+    }
+    if (isRlsOrAuthRejection(resp.status, errBody)) {
+      const localFlag = {
+        ...flag,
+        id: `local-flag-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        _local: true
+      };
+      const overlays = loadLocalOverlays();
+      overlays.flagsByRestroom[restroom.id] = [localFlag, ...(overlays.flagsByRestroom[restroom.id] || [])];
+      saveLocalOverlays(overlays);
+      return { savedScope: "local_fallback", flag: localFlag };
     }
     const detail = errBody?.message || errBody?.details || errBody?.error || "";
     throw new Error(detail ? `Flag failed: ${detail}` : `Flag failed (HTTP ${resp.status})`);
@@ -1035,13 +1118,13 @@ export function getActiveMember() {
   try { return JSON.parse(raw); } catch { return null; }
 }
 
-export async function refreshCloudSessionIfNeeded() {
+export async function refreshCloudSessionIfNeeded(forceRefresh = false) {
   const session = getActiveMember();
   if (!session || session.authProvider !== "supabase" || !session.refreshToken || !isSupabaseConnected()) {
     return session;
   }
   const nowSec = Math.floor(Date.now() / 1000);
-  if (session.expiresAt && nowSec < session.expiresAt - 60) {
+  if (!forceRefresh && session.expiresAt && nowSec < session.expiresAt - 60) {
     return session;
   }
   try {
@@ -1053,9 +1136,11 @@ export async function refreshCloudSessionIfNeeded() {
     });
     if (!resp.ok) return session;
     const data = await resp.json();
+    const nextToken = data.access_token || session.accessToken;
     const updated = {
       ...session,
-      accessToken: data.access_token || session.accessToken,
+      userId: data.user?.id || decodeJwtSubject(nextToken) || session.userId,
+      accessToken: nextToken,
       refreshToken: data.refresh_token || session.refreshToken,
       expiresAt: data.expires_at || (data.expires_in ? nowSec + Number(data.expires_in) : session.expiresAt)
     };
@@ -1148,13 +1233,18 @@ export async function registerMember(displayName, identifier, password, confirm 
     const { url, pubKey } = getSupabaseConfig();
     const email = cleanId.toLowerCase();
     const username = deriveUsernameFromEmail(email);
-    const resp = await fetch(`${url}/auth/v1/signup`, {
+    const redirectTo = getAuthRedirectUrl();
+    const signupUrl = redirectTo
+      ? `${url}/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`
+      : `${url}/auth/v1/signup`;
+    const resp = await fetch(signupUrl, {
       method: "POST",
       headers: { apikey: pubKey, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
         email,
         password,
-        data: { display_name: name, username }
+        data: { display_name: name, username },
+        ...(redirectTo ? { email_redirect_to: redirectTo } : {})
       })
     });
     const data = await resp.json().catch(() => ({}));
@@ -1208,15 +1298,13 @@ export function isLocalUsernameTaken(username) {
 export async function sendMagicLink(email) {
   const cleanEmail = (email || "").trim().toLowerCase();
   if (!isEmailIdentifier(cleanEmail)) {
-    throw new Error("Enter a valid email address to receive a magic link.");
+    throw new Error("Enter a valid email address to receive a sign-in link or code.");
   }
   if (!isSupabaseConnected()) {
-    throw new Error("Cloud sync is offline right now. Use a local username or reconnect to send a magic link.");
+    throw new Error("Cloud sync is offline right now. Use a local username or reconnect to send a sign-in code.");
   }
   const { url, pubKey } = getSupabaseConfig();
-  const redirectTo = typeof window !== "undefined" && window.location?.origin && window.location?.pathname
-    ? `${window.location.origin}${window.location.pathname}`
-    : undefined;
+  const redirectTo = getAuthRedirectUrl();
   const resp = await fetch(`${url}/auth/v1/otp`, {
     method: "POST",
     headers: { apikey: pubKey, "Content-Type": "application/json", Accept: "application/json" },
@@ -1228,9 +1316,53 @@ export async function sendMagicLink(email) {
   });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    throw new Error(parseSupabaseAuthError(data, "Could not send magic link. Please try again."));
+    throw new Error(parseSupabaseAuthError(data, "Could not send sign-in link. Please try again."));
   }
-  return { email: cleanEmail };
+  return { email: cleanEmail, redirectTo };
+}
+
+export async function verifyEmailOtp(email, token) {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  const cleanToken = (token || "").replace(/\s+/g, "").trim();
+  if (!isEmailIdentifier(cleanEmail)) {
+    throw new Error("Enter the email address you requested the code for.");
+  }
+  if (!/^\d{6,8}$/.test(cleanToken)) {
+    throw new Error("Enter the 6-digit verification code from your email.");
+  }
+  if (!isSupabaseConnected()) {
+    throw new Error("Cloud sync is offline right now.");
+  }
+  const { url, pubKey } = getSupabaseConfig();
+  let lastErr = "Invalid or expired verification code.";
+  for (const verifyType of ["email", "magiclink", "signup"]) {
+    const resp = await fetch(`${url}/auth/v1/verify`, {
+      method: "POST",
+      headers: { apikey: pubKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ email: cleanEmail, token: cleanToken, type: verifyType })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok && data.access_token) {
+      const user = data.user || {};
+      const meta = user.user_metadata || {};
+      const nowSec = Math.floor(Date.now() / 1000);
+      const session = {
+        userId: user.id || decodeJwtSubject(data.access_token) || null,
+        email: user.email || cleanEmail,
+        username: meta.username || deriveUsernameFromEmail(user.email || cleanEmail),
+        displayName: meta.display_name || (user.email || cleanEmail).split("@")[0],
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token || null,
+        expiresAt: data.expires_at || (data.expires_in ? nowSec + Number(data.expires_in) : nowSec + 3600),
+        authProvider: "supabase"
+      };
+      localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
+      await syncCloudFavorites(session.username);
+      return session;
+    }
+    lastErr = parseSupabaseAuthError(data, lastErr);
+  }
+  throw new Error(lastErr);
 }
 
 export async function consumeAuthCallbackFromUrl() {

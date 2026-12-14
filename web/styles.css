@@ -1551,6 +1551,7 @@ html, body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
   opacity: 0;
   transition: opacity 0.2s ease;
 }
@@ -1562,19 +1563,22 @@ html, body {
 .auth-sheet {
   width: 100%;
   max-width: 520px;
-  max-height: 92dvh;
+  max-height: calc(100dvh - 28px - env(safe-area-inset-top, 0px));
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   background: var(--bg-surface);
   border-top: 1px solid var(--border);
   border-radius: 22px 22px 0 0;
-  padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px)) 20px;
+  padding: 12px 20px calc(40px + env(safe-area-inset-bottom, 0px)) 20px;
   box-shadow: var(--sheet-shadow);
   transform: translateY(100%);
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: block;
+}
+
+.auth-sheet > * + * {
+  margin-top: 12px;
 }
 
 .sheet-overlay.open .auth-sheet {

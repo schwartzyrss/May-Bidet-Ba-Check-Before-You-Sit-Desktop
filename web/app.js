@@ -17,7 +17,8 @@ import {
   signOutMember,
   submitReviewEntry,
   syncCloudFavorites,
-  toggleFavoriteEntry
+  toggleFavoriteEntry,
+  verifyEmailOtp
 } from "./supabaseClient.js";
 import { downloadRestroomGuidePdf } from "./pdfGuide.js";
 import { RestroomMapController, buildAmenityMetadata } from "./mapView.js";
@@ -653,7 +654,7 @@ function mountAuthWidget(container, { idPrefix = "page", defaultMode = "signin",
 
       <form id="${p}MagicForm" class="magic-link-panel hidden" novalidate>
         <div class="field-group">
-          <label class="field-label" for="${p}MagicEmail">Passwordless Email Link</label>
+          <label class="field-label" for="${p}MagicEmail">Passwordless Email Link / Code</label>
           <div class="auth-input-wrap" id="${p}MagicEmailWrap">
             <span class="input-lead-icon" aria-hidden="true">${ICON_AT}</span>
             <input id="${p}MagicEmail" class="auth-input" type="email" inputmode="email"
@@ -661,9 +662,18 @@ function mountAuthWidget(container, { idPrefix = "page", defaultMode = "signin",
               enterkeyhint="send" placeholder="you@email.com" required />
             <span class="input-status-icon" id="${p}MagicEmailStatus" aria-hidden="true"></span>
           </div>
-          <span class="field-hint" id="${p}MagicEmailHint">We'll email a one-tap sign-in link (no password needed).</span>
+          <span class="field-hint" id="${p}MagicEmailHint">We'll email a one-tap sign-in link (or 6-digit code).</span>
         </div>
-        <button id="${p}MagicSubmit" class="btn btn-primary btn-full btn-tactile" type="submit">Send Magic Link</button>
+        <button id="${p}MagicSubmit" class="btn btn-primary btn-full btn-tactile" type="submit">Send Sign-In Link / Code</button>
+        <div id="${p}OtpVerifyBox" class="field-group hidden" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+          <label class="field-label" for="${p}OtpCode">Have a 6-digit code in the email?</label>
+          <div class="auth-input-wrap">
+            <span class="input-lead-icon" aria-hidden="true">${ICON_LOCK}</span>
+            <input id="${p}OtpCode" class="auth-input" type="text" inputmode="numeric"
+              autocomplete="one-time-code" maxlength="8" placeholder="Enter 6-digit code" />
+          </div>
+          <button id="${p}OtpVerifyBtn" class="btn btn-secondary btn-full btn-tactile" type="button" style="margin-top:8px;">Verify Code &amp; Sign In</button>
+        </div>
       </form>
 
       <div class="auth-divider" aria-hidden="true"><span>or</span></div>
@@ -814,18 +824,43 @@ function mountAuthWidget(container, { idPrefix = "page", defaultMode = "signin",
     e.preventDefault();
     clearAlert();
     const submitBtn = el("MagicSubmit");
-    setButtonLoading(submitBtn, true, "Sending link…", "Send Magic Link");
+    setButtonLoading(submitBtn, true, "Sending…", "Send Sign-In Link / Code");
     try {
       const res = await sendMagicLink(el("MagicEmail").value);
-      el("MagicForm").reset();
-      el("MagicForm").classList.add("hidden");
-      el("BtnMagicToggle").classList.remove("active");
-      showAlert(`Magic link sent to ${res.email}! Check your inbox to sign in with one tap.`, "success");
-      showToast("Magic link sent — check your email!");
+      el("OtpVerifyBox").classList.remove("hidden");
+      showAlert(`Sign-in email sent to ${res.email}! Tap the link or enter the 6-digit code below.`, "success");
+      showToast("Check your email for the sign-in link or code!");
+      el("OtpCode").focus();
     } catch (err) {
       showAlert(err.message || "Could not send magic link.", "error");
     } finally {
-      setButtonLoading(submitBtn, false, "Sending link…", "Send Magic Link");
+      setButtonLoading(submitBtn, false, "Sending…", "Send Sign-In Link / Code");
+    }
+  });
+
+  el("OtpVerifyBtn").addEventListener("click", async () => {
+    clearAlert();
+    const verifyBtn = el("OtpVerifyBtn");
+    setButtonLoading(verifyBtn, true, "Verifying…", "Verify Code & Sign In");
+    try {
+      const m = await verifyEmailOtp(el("MagicEmail").value, el("OtpCode").value);
+      el("MagicForm").reset();
+      el("OtpVerifyBox").classList.add("hidden");
+      el("MagicForm").classList.add("hidden");
+      el("BtnMagicToggle").classList.remove("active");
+      syncMemberUi();
+      renderFinderCards();
+      if (state.selectedId) renderDetail(state.selectedId);
+      if (onAuthenticated) {
+        await onAuthenticated(m);
+      } else {
+        switchView("viewFinder");
+      }
+      showToast(`Signed in (Cloud) as ${m.displayName}`);
+    } catch (err) {
+      showAlert(err.message || "Invalid verification code.", "error");
+    } finally {
+      setButtonLoading(verifyBtn, false, "Verifying…", "Verify Code & Sign In");
     }
   });
 
@@ -1288,8 +1323,9 @@ function wireEvents() {
     try {
       const res = await confirmStillWorkingEntry(r);
       await reloadData();
+      const isLocal = res?.savedScope === "local" || res?.savedScope === "local_fallback";
       showToast(
-        res?.savedScope === "local"
+        isLocal
           ? `Checked in on this device! Confirmed ${r.venue_name} is still working.`
           : `Checked in! Confirmed ${r.venue_name} is still working.`
       );
@@ -1307,7 +1343,8 @@ function wireEvents() {
       $("flagDetails").value = "";
       $("flagForm").classList.add("hidden");
       await reloadData();
-      showToast(res?.savedScope === "local" ? "Issue flagged and saved on this device." : "Issue flagged and synced.");
+      const isLocal = res?.savedScope === "local" || res?.savedScope === "local_fallback";
+      showToast(isLocal ? "Issue flagged and saved on this device." : "Issue flagged and synced.");
     } catch (err) {
       showToast(err.message);
     }
@@ -1335,7 +1372,8 @@ function wireEvents() {
       }, state.member);
       $("revNotes").value = "";
       await reloadData();
-      showToast(res?.savedScope === "local" ? "Field review saved on this device!" : "Field review submitted!");
+      const isLocal = res?.savedScope === "local" || res?.savedScope === "local_fallback";
+      showToast(isLocal ? "Field review saved on this device!" : "Field review submitted!");
     } catch (err) {
       showToast(err.message);
     }

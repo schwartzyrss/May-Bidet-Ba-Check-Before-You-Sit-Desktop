@@ -490,3 +490,77 @@ test("local member account (e.g., contributor) can submit reviews, flags, check-
     memStorage.clear();
   }
 });
+
+test("getAuthRedirectUrl avoids localhost/appassets, verifyEmailOtp works, and RLS rejection falls back safely", async () => {
+  memStorage.clear();
+  client.saveSupabaseConfig("https://example.supabase.co", "sb_publishable_test_key");
+
+  const origWindow = globalThis.window;
+  try {
+    globalThis.window = {
+      MAYBIDETBA_CONFIG: { PUBLIC_WEB_URL: "https://may-bidet-ba.vercel.app" },
+      location: { protocol: "https:", hostname: "appassets.androidplatform.net", origin: "https://appassets.androidplatform.net", pathname: "/assets/www/index.html" }
+    };
+    assert.equal(client.getAuthRedirectUrl(), "maybidetba://auth-callback");
+
+    globalThis.window = {
+      MAYBIDETBA_CONFIG: { PUBLIC_WEB_URL: "https://may-bidet-ba.vercel.app" },
+      location: { protocol: "http:", hostname: "localhost", origin: "http://localhost:8080", pathname: "/" }
+    };
+    assert.equal(client.getAuthRedirectUrl(), "https://may-bidet-ba.vercel.app");
+
+    globalThis.window = {
+      MAYBIDETBA_CONFIG: { PUBLIC_WEB_URL: "https://may-bidet-ba.vercel.app" },
+      location: { protocol: "https:", hostname: "may-bidet-ba.vercel.app", origin: "https://may-bidet-ba.vercel.app", pathname: "/" }
+    };
+    assert.equal(client.getAuthRedirectUrl(), "https://may-bidet-ba.vercel.app/");
+  } finally {
+    globalThis.window = origWindow;
+  }
+
+  // Test verifyEmailOtp + RLS 42501 fallback on review submission
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.endsWith("/auth/v1/verify")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          access_token: "otp-jwt-token",
+          refresh_token: "otp-refresh",
+          expires_in: 3600,
+          user: { id: "uuid-otp-1", email: "zyver@example.com", user_metadata: { display_name: "Zyver" } }
+        })
+      };
+    }
+    if (u.includes("/rest/v1/user_favorites")) {
+      return { ok: true, status: 200, json: async () => [] };
+    }
+    if (u.endsWith("/rest/v1/reviews") && init.method === "POST") {
+      return {
+        ok: false,
+        status: 403,
+        json: async () => ({ code: "42501", message: 'new row violates row-level security policy for table "reviews"' })
+      };
+    }
+    return { ok: false, status: 400, json: async () => ({}) };
+  };
+
+  try {
+    const session = await client.verifyEmailOtp("zyver@example.com", "123456");
+    assert.equal(session.authProvider, "supabase");
+    assert.equal(session.userId, "uuid-otp-1");
+
+    const res = await client.submitReviewEntry(
+      { id: "cloud-cr-99", venue_name: "City College of Tagaytay" },
+      { poopability: 4, cleanliness: 4, pressure: 4, crowd: "QUIET", notes: "clean facility" },
+      session
+    );
+    assert.equal(res.savedScope, "local_fallback");
+    assert.ok(res.review.id.startsWith("local-rev-"));
+  } finally {
+    globalThis.fetch = origFetch;
+    memStorage.clear();
+  }
+});
