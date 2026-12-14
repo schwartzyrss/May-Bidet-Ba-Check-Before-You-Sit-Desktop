@@ -19,19 +19,33 @@ A cross-platform public restroom & bidet finder for the Philippines — featurin
 ---
 
 ## Live Dataset Highlights
-- **270 verified Philippine venues** (including **21 across Batangas** — SM City Batangas, SM City Lipa, SM City Sto Tomas, De La Salle Lipa, LPU Batangas, UB, BSU, FAITH Colleges, PUP Sto Tomas, and more)
-- **271 restrooms** & **261 SHA-256 verified provenance posts** (`data/raw/facebook_photos_batch_01..04.jsonl`)
-- **170 / 270 venues (63.0%)** with province-validated Philippine GPS coordinates powering real-distance Mobile **"Near Me"** sorting
+- **270+ verified Philippine venues** (including **21 across Batangas** — SM City Batangas, SM City Lipa, SM City Sto Tomas, De La Salle Lipa, LPU Batangas, UB, BSU, FAITH Colleges, PUP Sto Tomas, and more)
+- **273 live restrooms** & **261 SHA-256 verified provenance posts** (`data/raw/facebook_photos_batch_01..04.jsonl`)
+- **170+ venues** with province-validated Philippine GPS coordinates powering interactive **Map View** pins and real-distance Mobile **"Near Me"** sorting
+
+---
+
+## Recent Highlights (`v1.1.1` – `v1.1.3` / Web PWA `v11` – `v13`)
+
+- **Decluttered Cards & Interactive List | Map View (`v1.1.3` / PWA `v13`):**
+  - Reduced restroom card clutter from 9–11 pill chips down to **max 3 high-contrast anchor badges** (**Working Bidet**, **Rating**, **Distance**) plus a clean plain-text middot (`•`) secondary amenity row (`Free • PWD • Tissue • Soap • Lock • AC • N reviews • ✓ Verified`).
+  - Added a filter-synced **List | Map** view toggle on both platforms: **Leaflet `1.9.4`** with CartoDB Dark Matter / Voyager tiles on Web PWA (`web/mapView.js`), and a zero-dependency native JavaFX `Canvas` slippy map (`RestroomMapPane.java`) on Desktop — featuring color-coded pins (gold-ringed Elite Working Bidet, Working, Weak/Pay, Broken/No) and a floating compact preview card.
+- **Strict Supabase RLS Lockdown, Anti-Overwrite & Pagination (`v1.1.2` / PWA `v12`):**
+  - Enabled strict production RLS in [`003_supabase_auth_and_rls.sql`](supabase/migrations/003_supabase_auth_and_rls.sql) (live & verified): drops all permissive `002` write policies, restricts `anon` to read-only `SELECT`, scopes authenticated writes/deletes to `auth.uid() = auth_user_id`, protects `VERIFIED` restrooms/venues from regular-user edits, and adds the `confirm_restroom_working(uuid)` `SECURITY DEFINER` check-in RPC.
+  - Removed client `merge-duplicates` overwrites in `createRestroomEntry` and Desktop sync: reuses existing verified venues without overwriting, inserts new restrooms strictly as `PENDING`, and surfaces clear duplicate conflict errors on HTTP `409` (`23505`).
+  - Replaced hardcoded `limit=1000`/`limit=500` cutoffs with full PostgREST `Range` pagination (`Range-Unit: items`, HTTP `206`/`416`) and deterministic newest-first ordering (`order=created_at.desc,id.desc`) across Desktop, Web PWA, and Python client queries.
+- **Filtered PDF Field Guide Export (`v1.1.1` / PWA `v11`):**
+  - Fixed OpenPDF stream-close ordering in Desktop `PdfGuideService` so exported filtered PDF guides finalize cleanly before closing output streams, and added a zero-dependency offline PDF 1.4 guide exporter (`web/pdfGuide.js`) directly in the Web PWA Emergency Finder.
 
 ---
 
 ## Key Features
 
-- **Adaptive UI & Theme System:** Swiss/Linear Flat Design on Desktop (`Light`/`Dark`) and tactile, responsive mobile-first Web PWA (`<768px` frosted bottom nav with map-pin-plus **Add CR** icon; `>=768px` inline top navbar; system-preference icon-only Sun/Moon toggle with dynamic `theme-color`).
+- **High-Scannability Flat UI & Interactive Map View:** Swiss/Linear Flat Design (`Light`/`Dark`) with decluttered 3-badge restroom cards, middot plain-text metadata, and an interactive **List | Map** view toggle synced with all live filters.
 - **Zero-Friction Guest Access:** Opens directly into the **Emergency Finder** with instant venue/city/province/street search, Working Bidet / Free Entry / PWD / Tissue chips, and weighted scoring (**40% Poopability, 30% Cleanliness, 30% Water Pressure**).
-- **Unified Member Accounts (Supabase Auth + Magic Link):** Sign in or register via **email/password** or passwordless **Magic Link** to roam your Member account, favorites, reviews, and flags across Desktop and Web PWA (with persisted & auto-refreshing sessions, single-password strength bar, inline validation, slide-up mobile auth bottom sheet, and `auth.uid()` own-item delete). Offline local accounts and quick demo login remain supported.
-- **Offline-First + 4.4× Faster Batched UUID Sync:** Desktop persists locally in `data/maybidetba.db` (SQLite migrations `V1`–`V5`) with deterministic `cloud_id` UUID tracking and performs batched 7-table two-way PostgREST sync (~7s vs 32s) using only the public publishable key + user JWT.
-- **Export & Card Studio + Mobile Conveniences:** Desktop sidebar includes **Export & Card Studio** (`Ctrl+4`) for branded PNG review cards and filtered PDF guides (OpenPDF); Web PWA adds GPS **Near Me** sorting, one-tap Google Maps directions, and native Share.
+- **Unified Member Accounts & Strict RLS Security (Supabase Auth + Magic Link):** Sign in or register via **email/password** or passwordless **Magic Link** to roam your Member account, private favorites, reviews, and flags across Desktop and Web PWA — enforced server-side by PostgreSQL Row Level Security (`auth.uid() = auth_user_id`), verified-row immutability, and `confirm_restroom_working` RPC check-ins.
+- **Offline-First + Paginated Batched UUID Sync:** Desktop persists locally in `data/maybidetba.db` (SQLite migrations `V1`–`V5`) with deterministic `cloud_id` UUID tracking and performs full `Range`-paginated two-way PostgREST sync using only the public publishable key + user JWT.
+- **Cross-Platform PDF Field Guide & Social Card Studio:** Desktop sidebar includes **Export & Card Studio** (`Ctrl+4`) for branded PNG review cards and filtered OpenPDF guides; Web PWA adds offline **Export PDF Guide** (`web/pdfGuide.js`), GPS **Near Me** sorting, one-tap Google Maps directions, and native Share.
 
 ---
 
@@ -121,10 +135,11 @@ node --test web/tests/pwa.test.mjs
 ├── data/                  # Runtime SQLite DB (maybidetba.db), local photos, raw exports
 ├── pipeline/              # Python Facebook-to-Supabase verified ingestion & SQLite push scripts
 ├── scripts/               # package_desktop.ps1, activate_live.ps1, build_vercel_web.mjs
-├── src/                   # Java 21 + JavaFX 21 desktop source, FXML, CSS, and JUnit 5 tests
-├── supabase/migrations/   # PostgreSQL schema, RLS policies, and desktop full-sync migration
-├── web/                   # Installable Mobile-First Web PWA
-├── SCHEMA.md              # Canonical database & sync schema specification
-├── pom.xml                # Maven build & JavaFX configuration
-└── vercel.json            # Vercel static build & PWA header config
+├── src/                   # Java 21 + JavaFX 21 desktop source, FXML, CSS, RestroomMapPane & JUnit 5 tests
+├── supabase/migrations/   # PostgreSQL schema, strict RLS lockdown (003), pagination indexes & check-in RPC
+├── web/                   # Installable Mobile-First Web PWA (incl. mapView.js, pdfGuide.js, sw.js v13)
+├── SCHEMA.md              # Canonical database, RLS policy matrix & sync specification
+├── pom.xml                # Maven build & JavaFX configuration (v1.1.3)
+├── vercel.json            # Vercel static build & PWA header config
+└── May_Bidet_Ba_*.pdf     # Research paper, defense script & Title/Proponent sheet
 ```

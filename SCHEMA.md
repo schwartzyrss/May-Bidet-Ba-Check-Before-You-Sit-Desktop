@@ -293,17 +293,19 @@ Key-value metadata store for sync checkpoints (`V5__cloud_uuids_and_auth.sql`).
 
 Migrations located in `supabase/migrations/`:
 - `supabase/migrations/001_maybidetba_schema.sql` — Core normalized ingestion tables (`venues`, `restrooms`, `source_posts`), triggers, indexes, and read-only RLS.
-- `supabase/migrations/002_desktop_full_sync.sql` — Desktop metadata extensions + `reviews`, `status_reports`, `user_favorites`, `audit_logs`, and full-sync desktop RLS policies.
-- `supabase/migrations/003_supabase_auth_and_rls.sql` — Unified Supabase Auth `profiles` table + `handle_new_auth_user()` auto-provisioning trigger, optional `auth_user_id` ownership columns & indexes on `restrooms`, `reviews`, `status_reports`, and `user_favorites`, ownership-aware `DELETE` RLS policies (`auth.uid() = auth_user_id`), and an optional strict-auth production lockdown SQL block.
+- `supabase/migrations/002_desktop_full_sync.sql` — Desktop metadata extensions + `reviews`, `status_reports`, `user_favorites`, `audit_logs` tables and indexes (its permissive write policies are explicitly dropped and replaced by `003`).
+- `supabase/migrations/003_supabase_auth_and_rls.sql` — Unified Supabase Auth `profiles` table + `handle_new_auth_user()` auto-provisioning trigger, `auth_user_id` ownership columns & indexes across `venues`, `restrooms`, `reviews`, `status_reports`, `user_favorites`, and `audit_logs`, deterministic descending pagination indexes, the safe `confirm_restroom_working(uuid)` `SECURITY DEFINER` check-in RPC, and **strict production Row Level Security (RLS) lockdown** (actively enforced on live Supabase).
 
 ### Entity-Relationship Diagram (Supabase PostgreSQL)
 
 ```mermaid
 erDiagram
+    profiles ||--o{ venues : "auth_user_id"
     profiles ||--o{ restrooms : "auth_user_id"
     profiles ||--o{ reviews : "auth_user_id"
     profiles ||--o{ status_reports : "auth_user_id"
     profiles ||--o{ user_favorites : "auth_user_id"
+    profiles ||--o{ audit_logs : "auth_user_id"
 
     venues ||--o{ restrooms : "venue_id"
     restrooms ||--o{ source_posts : "restroom_id"
@@ -330,6 +332,7 @@ erDiagram
         text address
         double latitude
         double longitude
+        uuid auth_user_id FK
         timestamptz created_at
         timestamptz updated_at
     }
@@ -413,6 +416,7 @@ erDiagram
     audit_logs {
         uuid id PK
         text log_key UK
+        uuid auth_user_id FK
         text actor_name
         text action
         text target_table
@@ -422,37 +426,59 @@ erDiagram
     }
 ```
 
-### Unique Idempotency Keys (Supabase Batched Upserts)
+### Unique Keys & Write Integrity Rules (Anti-Overwrite)
 
-| Table | Unique / Conflict Key | Purpose |
+| Table | Unique / Conflict Key | Client Write Strategy (Desktop & Web) |
 | :--- | :--- | :--- |
-| `public.profiles` | `id` (`auth.users.id`) | Auto-provisioned unified Member profile across Desktop & Mobile PWA |
-| `public.venues` | `canonical_key` | Deterministic lowercase slug (`venue_name + branch + city`) |
-| `public.restrooms` | `(venue_id, location_detail, gender_access)` | Prevents duplicate restroom rows while preserving multi-dated reports |
-| `public.source_posts` | `post_hash` | SHA-256 of normalized source URL + raw text for exact provenance |
-| `public.reviews` | `review_key` | SHA-256 of `(restroom_id \| reviewer \| visited_date \| field_notes)` |
-| `public.status_reports` | `report_key` | SHA-256 of `(restroom_id \| reporter \| issue_type \| details)` |
-| `public.user_favorites` | `(username, restroom_id)` | Composite primary key per Member account |
-| `public.audit_logs` | `log_key` | SHA-256 of actor + action + target + summary + timestamp (inserted with `resolution=ignore-duplicates`) |
+| `public.profiles` | `id` (`auth.users.id`) | Auto-provisioned via `handle_new_auth_user()`; owner-only updates |
+| `public.venues` | `canonical_key` | Lookup-first (`SELECT`) to reuse existing verified venues; strict `INSERT` (never `merge-duplicates` over verified rows) |
+| `public.restrooms` | `(venue_id, location_detail, gender_access)` | Strict `INSERT` with `verification_status = 'PENDING'`; HTTP `409`/`23505` surfaces a clear duplicate conflict error instead of overwriting verified restrooms |
+| `public.source_posts` | `post_hash` | Read-only to clients; server ingestion uses `SUPABASE_SECRET_KEY` |
+| `public.reviews` | `review_key` | Strict `INSERT` / `ignore-duplicates` scoped to `auth_user_id = auth.uid()` |
+| `public.status_reports` | `report_key` | Strict `INSERT` / `ignore-duplicates` scoped to `auth_user_id = auth.uid()` |
+| `public.user_favorites` | `(username, restroom_id)` | `ignore-duplicates` insert & owner-scoped delete (`auth_user_id = auth.uid()`) |
+| `public.audit_logs` | `log_key` | Immutable append-only (`ignore-duplicates`) scoped to `auth_user_id = auth.uid()` |
 
-### Triggers & Indexes (PostgreSQL)
+### Triggers, RPCs & Indexes (PostgreSQL)
 - **Auto-timestamp triggers:** `trg_venues_set_updated_at` and `trg_restrooms_set_updated_at` invoke `public.set_updated_at()` before updates.
 - **Auth profile provisioning trigger (`003`):** `on_auth_user_created` invokes `public.handle_new_auth_user()` on `auth.users` insert to create/update `public.profiles`.
-- **Indexes:**
-  - `idx_venues_city` on `public.venues (city)`
-  - `idx_restrooms_venue_id` on `public.restrooms (venue_id)`
-  - `idx_restrooms_bidet_status` on `public.restrooms (bidet_status)`
-  - `idx_source_posts_restroom_id` on `public.source_posts (restroom_id)`
-  - `idx_source_posts_review` partial index on `public.source_posts (needs_manual_review) WHERE needs_manual_review = true`
-  - `idx_reviews_restroom_id`, `idx_reviews_auth_user_id`, `idx_status_reports_restroom_id`, `idx_status_reports_status`, `idx_status_reports_auth_user_id`, `idx_user_favorites_username`, `idx_user_favorites_auth_user_id`, `idx_audit_logs_created_at`
+- **Safe Freshness Check-In RPC (`003`):** `public.confirm_restroom_working(p_restroom_id uuid)` (`SECURITY DEFINER`, revoked from `public`/`anon`, granted exclusively to `authenticated`) safely refreshes `last_verified_at` and `last_reported_at` (and promotes `NEEDS_RECHECK` -> `VERIFIED`) without granting direct `UPDATE` access to verified restroom attributes.
+- **Core & Ownership Indexes:**
+  - `idx_venues_city`, `idx_venues_auth_user_id`
+  - `idx_restrooms_venue_id`, `idx_restrooms_bidet_status`, `idx_restrooms_auth_user_id`
+  - `idx_source_posts_restroom_id`, `idx_source_posts_review` (partial `WHERE needs_manual_review = true`)
+  - `idx_reviews_restroom_id`, `idx_reviews_auth_user_id`
+  - `idx_status_reports_restroom_id`, `idx_status_reports_status`, `idx_status_reports_auth_user_id`
+  - `idx_user_favorites_username`, `idx_user_favorites_auth_user_id`
+  - `idx_audit_logs_created_at`, `idx_audit_logs_auth_user_id`
+- **Pagination Indexes (`003` — supports deterministic newest-first `Range` queries):**
+  - `idx_restrooms_created_at_id` on `public.restrooms (created_at desc, id desc)`
+  - `idx_reviews_created_at_id` on `public.reviews (created_at desc, id desc)`
+  - `idx_status_reports_created_at_id` on `public.status_reports (created_at desc, id desc)`
+  - `idx_source_posts_ingested_at_id` on `public.source_posts (ingested_at desc, id desc)`
+  - `idx_user_favorites_auth_created` on `public.user_favorites (auth_user_id, created_at desc, restroom_id desc)`
 
-### Row Level Security (RLS), Batched Sync & API Key Hygiene
-- **RLS is enabled on all 8 tables** in `public` (`venues`, `restrooms`, `source_posts`, `reviews`, `status_reports`, `user_favorites`, `audit_logs`, `profiles`).
-- **Desktop Client (`SupabaseSyncService` & `SupabaseAuthService`) & Mobile Web PWA (`web/supabaseClient.js`):**
-  - Strictly accept only `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) in `apikey` and reject `sb_secret_...` / `service_role`.
-  - When signed in via **Supabase Auth** (Email/Password or passwordless Magic Link `/auth/v1/otp`), attach `Authorization: Bearer <user_jwt>` and `auth_user_id` on new writes, enabling ownership-enforced `DELETE` (`auth.uid() = auth_user_id`) on a member's own reviews and status flags.
-  - Desktop `fullSync()` uses deterministic `cloud_id` UUID lookups and **batched PostgREST array upserts** (chunks of 100 rows) with consistent key sets to avoid `PGRST102`.
-- **Python Ingestion & Geocoding (`pipeline/ingest_verified_batch.py`, `pipeline/seed_supabase.py`, `pipeline/geocode_venues.py`, `pipeline/push_sqlite_to_supabase.py`):** Uses `SUPABASE_SECRET_KEY` (`sb_secret_...`, bypasses RLS) loaded strictly from local `.env` / environment variables — never bundled into Desktop or Web clients.
+### Row Level Security (RLS) Lockdown Matrix & Paginated Sync
+
+RLS is enabled on **all 8 tables** in `public` (`003_supabase_auth_and_rls.sql` explicitly drops all permissive `002` write policies):
+
+| Table | `anon` (Publishable Key) | `authenticated` (User JWT) | `service_role` (Python Pipeline) |
+| :--- | :--- | :--- | :--- |
+| `venues` | `SELECT` only | `SELECT`; `INSERT` (`auth.uid() = auth_user_id`); `UPDATE` own venue **only if it has no `VERIFIED` restroom** | Full access (bypasses RLS) |
+| `restrooms` | `SELECT` only | `SELECT`; `INSERT` only as `PENDING`/`NEEDS_RECHECK` (`auth.uid() = auth_user_id`); `UPDATE`/`DELETE` own rows **only while `verification_status <> 'VERIFIED'`** | Full access (bypasses RLS) |
+| `reviews` | `SELECT` only | `SELECT`; `INSERT`/`UPDATE`/`DELETE` own rows (`auth.uid() = auth_user_id`) | Full access (bypasses RLS) |
+| `status_reports` | `SELECT` only | `SELECT`; `INSERT`/`UPDATE`/`DELETE` own rows (`auth.uid() = auth_user_id`) | Full access (bypasses RLS) |
+| `user_favorites` | **No access** (`[]`) | `SELECT`/`INSERT`/`UPDATE`/`DELETE` own rows (`auth.uid() = auth_user_id`) | Full access (bypasses RLS) |
+| `audit_logs` | **No access** (`[]`) | `SELECT`/`INSERT` own rows (`auth.uid() = auth_user_id`); immutable | Full access (bypasses RLS) |
+| `profiles` | `SELECT` only | `SELECT`; `INSERT`/`UPDATE` own row (`auth.uid() = id`) | Full access (bypasses RLS) |
+| `source_posts` | `SELECT` only | `SELECT` only | Full access (bypasses RLS) |
+
+- **Paginated PostgREST Sync (Zero 1,000-Row Cutoff):**
+  - Both Desktop (`SupabaseSyncService.fetchAllPaginatedRows`) and Web PWA (`fetchAllPaginated` in `web/supabaseClient.js`), plus `pipeline/client_query_example.py`, loop using `Range-Unit: items` and `Range: 0-999`, `1000-1999`, etc. (handling HTTP `206` and end-of-range HTTP `416`) with explicit descending tie-breaker ordering (`order=created_at.desc,id.desc`, `ingested_at.desc,id.desc` for `source_posts`, `created_at.desc,restroom_id.desc` for `user_favorites`).
+- **Desktop & Web Client JWT + Secret Hygiene:**
+  - Clients strictly accept only `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) and reject `sb_secret_...` / `service_role`.
+  - Authenticated writes automatically refresh expiring Supabase Auth tokens and send `Authorization: Bearer <user_jwt>` + `auth_user_id`. Unauthenticated Desktop Guest startup sync runs public `SELECT` pulls only and skips cloud pushes cleanly.
+  - Python ingestion & geocoding scripts (`pipeline/ingest_verified_batch.py`, `pipeline/seed_supabase.py`, `pipeline/geocode_venues.py`, `pipeline/push_sqlite_to_supabase.py`) load `SUPABASE_SECRET_KEY` strictly from local `.env` — never bundled into Desktop or Web builds.
 
 ---
 

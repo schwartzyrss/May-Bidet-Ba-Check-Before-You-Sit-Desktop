@@ -11,11 +11,11 @@ Reproducible data ingestion pipeline from public posts on `https://www.facebook.
 2. Apply all three Supabase PostgreSQL schema & RLS migrations in your Supabase SQL Editor or CLI:
    - `supabase/migrations/001_maybidetba_schema.sql`
    - `supabase/migrations/002_desktop_full_sync.sql`
-   - `supabase/migrations/003_supabase_auth_and_rls.sql`
+   - `supabase/migrations/003_supabase_auth_and_rls.sql` *(enforces strict production RLS lockdown, verified-row immutability, pagination indexes, and `confirm_restroom_working` RPC)*
 3. Copy `.env.example` to `.env` (never commit `.env`) and fill in:
    - `SUPABASE_URL`
-   - `SUPABASE_SECRET_KEY` (`sb_secret_...` — **ingestion scripts only**)
-   - `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` — **client/desktop/PWA access enforced by RLS**)
+   - `SUPABASE_SECRET_KEY` (`sb_secret_...` — **server ingestion scripts only**, bypasses strict RLS)
+   - `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` — **read-only anon + JWT-authenticated client access**; `pipeline/client_query_example.py` demonstrates `Range` pagination + `order=created_at.desc,id.desc`)
 
 ## Running the Pipeline
 
