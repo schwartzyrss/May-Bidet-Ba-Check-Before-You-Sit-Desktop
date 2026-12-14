@@ -117,6 +117,207 @@ test("offline member registration, sign-in, favorites, review, and flag work end
   const found = loaded.items.find((x) => x.id === created.id);
   assert.equal(found.reviews.length, 1);
   assert.equal(found.flags.length, 1);
+
+  // Offline duplicate check prevents silently overwriting/duplicating same venue+location+gender
+  await assert.rejects(
+    () => client.createRestroomEntry({
+      venue_name: "Test Mall",
+      venue_category: "MALL",
+      city: "Makati",
+      province: "Metro Manila",
+      floor_level: "2F",
+      landmark_hint: "Near Cinema",
+      gender_access: "ALL_GENDER",
+      bidet_status: "BROKEN",
+      fee_php: 0,
+      has_tissue: false,
+      has_soap: false,
+      has_working_lock: true,
+      has_aircon: false,
+      is_pwd_accessible: false
+    }),
+    /Duplicate restroom/
+  );
+});
+
+test("createRestroomEntry reuses verified venue without merge-duplicates and rejects duplicate restroom conflicts", async () => {
+  memStorage.clear();
+  client.saveSupabaseConfig("https://example.supabase.co", "sb_publishable_test_key");
+
+  // Unauthenticated cloud writes must be blocked cleanly before hitting PostgREST
+  await assert.rejects(
+    () => client.createRestroomEntry({
+      venue_name: "SM Megamall",
+      venue_category: "MALL",
+      city: "Mandaluyong",
+      province: "Metro Manila",
+      floor_level: "3F",
+      landmark_hint: "Near Cinema",
+      gender_access: "BOTH_SEPARATE",
+      bidet_status: "WORKING",
+      fee_php: 0
+    }),
+    /Sign in with a cloud email account/
+  );
+
+  // Simulate active authenticated Supabase cloud session
+  localStorage.setItem("mbb_active_member_v1", JSON.stringify({
+    userId: "user-uuid-123",
+    email: "member@example.com",
+    username: "member",
+    displayName: "Member One",
+    accessToken: "jwt-token-abc",
+    refreshToken: "refresh-xyz",
+    expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    authProvider: "supabase"
+  }));
+
+  const calls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || "GET", headers: init.headers || {}, body: init.body });
+    if (String(url).includes("/rest/v1/venues?select=id")) {
+      return { ok: true, status: 200, json: async () => [{ id: "venue-verified-1", canonical_key: "sm-megamall-mandaluyong" }] };
+    }
+    if (String(url).endsWith("/rest/v1/restrooms") && init.method === "POST") {
+      const parsed = JSON.parse(init.body);
+      if (parsed[0].location_detail.includes("Existing")) {
+        return { ok: false, status: 409, json: async () => ({ code: "23505", message: "duplicate key value violates unique constraint" }) };
+      }
+      return { ok: true, status: 201, json: async () => [{ id: "restroom-new-1", ...parsed[0] }] };
+    }
+    if (String(url).endsWith("/rest/v1/rpc/confirm_restroom_working")) {
+      return { ok: true, status: 200, json: async () => new Date().toISOString() };
+    }
+    throw new Error(`Unexpected fetch: ${init.method || "GET"} ${url}`);
+  };
+
+  try {
+    // 1. Existing venue is reused (NO POST /venues), new floor inserted strictly as PENDING with JWT & auth_user_id
+    const saved = await client.createRestroomEntry({
+      venue_name: "SM Megamall",
+      venue_category: "MALL",
+      city: "Mandaluyong",
+      province: "Metro Manila",
+      building_wing: "Mega Fashion Hall",
+      floor_level: "4F",
+      landmark_hint: "Beside Bookstore",
+      gender_access: "BOTH_SEPARATE",
+      bidet_status: "WORKING",
+      fee_php: 0,
+      has_tissue: true,
+      has_soap: true,
+      has_working_lock: true,
+      has_aircon: true,
+      is_pwd_accessible: true
+    });
+    assert.equal(saved.id, "restroom-new-1");
+    assert.equal(calls.some((c) => c.method === "POST" && c.url.includes("/rest/v1/venues")), false, "Must NOT overwrite existing venue");
+    const restroomPost = calls.find((c) => c.method === "POST" && c.url.endsWith("/rest/v1/restrooms"));
+    assert.ok(restroomPost);
+    assert.equal(restroomPost.headers.Authorization, "Bearer jwt-token-abc");
+    assert.equal(restroomPost.headers.Prefer, "return=representation");
+    assert.ok(!String(restroomPost.headers.Prefer).includes("merge-duplicates"));
+    const body = JSON.parse(restroomPost.body)[0];
+    assert.equal(body.venue_id, "venue-verified-1");
+    assert.equal(body.auth_user_id, "user-uuid-123");
+    assert.equal(body.verification_status, "PENDING");
+
+    // 2. Duplicate restroom conflict (409) surfaces clear error instead of overwriting verified data
+    await assert.rejects(
+      () => client.createRestroomEntry({
+        venue_name: "SM Megamall",
+        venue_category: "MALL",
+        city: "Mandaluyong",
+        province: "Metro Manila",
+        floor_level: "2F",
+        landmark_hint: "Existing Food Court",
+        gender_access: "BOTH_SEPARATE",
+        bidet_status: "BROKEN",
+        fee_php: 0
+      }),
+      /Duplicate restroom/
+    );
+
+    // 3. confirmStillWorkingEntry uses safe SECURITY DEFINER RPC with user JWT (never direct PATCH)
+    await client.confirmStillWorkingEntry({ id: "restroom-verified-9" });
+    const rpcCall = calls.find((c) => c.url.endsWith("/rest/v1/rpc/confirm_restroom_working"));
+    assert.ok(rpcCall);
+    assert.equal(rpcCall.headers.Authorization, "Bearer jwt-token-abc");
+  } finally {
+    globalThis.fetch = origFetch;
+    memStorage.clear();
+  }
+});
+
+test("fetchAllPaginated and fetchAllRestrooms paginate past 1000 rows with explicit ORDER BY", async () => {
+  memStorage.clear();
+  client.saveSupabaseConfig("https://example.supabase.co", "sb_publishable_test_key");
+
+  const totalRestrooms = 2350;
+  const totalReviews = 2000; // exact multiple of 1000 to verify HTTP 416 handling
+  const requestedRanges = [];
+  const requestedUrls = [];
+  const origFetch = globalThis.fetch;
+
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    requestedUrls.push(u);
+    const range = init.headers?.Range || "";
+    requestedRanges.push({ table: u.split("/rest/v1/")[1]?.split("?")[0], range });
+    const [startStr, endStr] = range.split("-");
+    const start = Number(startStr || 0);
+    const end = Number(endStr || 999);
+
+    if (u.includes("/rest/v1/restrooms?")) {
+      if (start >= totalRestrooms) return { ok: false, status: 416, json: async () => [] };
+      const count = Math.min(end - start + 1, totalRestrooms - start);
+      const batch = Array.from({ length: count }, (_, idx) => ({
+        id: `r-${start + idx}`,
+        venue_id: `v-${start + idx}`,
+        location_detail: `Floor ${start + idx}`,
+        gender_access: "ALL_GENDER",
+        bidet_status: "YES",
+        water_pressure: "STRONG",
+        created_at: "2026-12-14T00:00:00Z",
+        venues: { id: `v-${start + idx}`, name: `Venue ${start + idx}`, city: "Makati", province_or_region: "Metro Manila" }
+      }));
+      return { ok: true, status: 206, json: async () => batch };
+    }
+    if (u.includes("/rest/v1/reviews?")) {
+      if (start >= totalReviews) return { ok: false, status: 416, json: async () => [] };
+      const count = Math.min(end - start + 1, totalReviews - start);
+      const batch = Array.from({ length: count }, (_, idx) => ({
+        id: `rev-${start + idx}`,
+        restroom_id: `r-${(start + idx) % totalRestrooms}`,
+        poopability_rating: 5,
+        cleanliness_rating: 5,
+        water_pressure_rating: 5,
+        created_at: "2026-12-14T00:00:00Z"
+      }));
+      return { ok: true, status: 206, json: async () => batch };
+    }
+    return { ok: true, status: 200, json: async () => [] };
+  };
+
+  try {
+    const res = await client.fetchAllRestrooms();
+    assert.equal(res.mode, "SUPABASE");
+    assert.equal(res.items.length, totalRestrooms, "Must fetch all 2,350 restrooms across 3 pages");
+    const attachedReviews = res.items.reduce((sum, item) => sum + item.reviews.length, 0);
+    assert.equal(attachedReviews, totalReviews, "Must fetch all 2,000 reviews and handle HTTP 416 cleanly");
+
+    // Verify no hardcoded limit=1000 and every query has explicit ORDER BY
+    assert.ok(requestedUrls.every((u) => !u.includes("limit=1000")), "No hardcoded limit=1000 queries");
+    assert.ok(requestedUrls.every((u) => u.includes("order=")), "Every paginated query must include explicit ORDER BY");
+    const restroomRanges = requestedRanges.filter((x) => x.table === "restrooms").map((x) => x.range);
+    assert.deepEqual(restroomRanges, ["0-999", "1000-1999", "2000-2999"]);
+    const reviewRanges = requestedRanges.filter((x) => x.table === "reviews").map((x) => x.range);
+    assert.deepEqual(reviewRanges, ["0-999", "1000-1999", "2000-2999"]);
+  } finally {
+    globalThis.fetch = origFetch;
+    memStorage.clear();
+  }
 });
 
 test("buildRestroomGuidePdfBytes generates valid openable single- and multi-page PDF 1.4 documents", () => {

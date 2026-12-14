@@ -193,7 +193,10 @@ export function isSupabaseConnected() {
   return Boolean(url && pubKey && !pubKey.startsWith("sb_secret_"));
 }
 
-function buildHeaders(pubKey, upsert = false, accessTokenOverride = null) {
+const DEFAULT_PAGE_SIZE = 1000;
+const MAX_PAGINATION_PAGES = 100;
+
+function buildHeaders(pubKey, preferMode = false, accessTokenOverride = null) {
   const key = pubKey.trim();
   const headers = {
     apikey: key,
@@ -207,10 +210,74 @@ function buildHeaders(pubKey, upsert = false, accessTokenOverride = null) {
   } else if (!key.startsWith("sb_publishable_") && key.split(".").length === 3) {
     headers.Authorization = `Bearer ${key}`;
   }
-  if (upsert) {
+  if (preferMode === true) {
     headers.Prefer = "resolution=merge-duplicates,return=representation";
+  } else if (preferMode === "insert") {
+    headers.Prefer = "return=representation";
+  } else if (preferMode === "ignore") {
+    headers.Prefer = "resolution=ignore-duplicates,return=minimal";
   }
   return headers;
+}
+
+async function requireCloudAuthSession(actionLabel) {
+  const session = await refreshCloudSessionIfNeeded();
+  if (!session || session.authProvider !== "supabase" || !session.accessToken || !session.userId) {
+    throw new Error(`Sign in with a cloud email account to ${actionLabel}.`);
+  }
+  return session;
+}
+
+export async function fetchAllPaginated(endpointUrl, headers, options = {}) {
+  const pageSize = Math.max(1, Number(options.pageSize || DEFAULT_PAGE_SIZE));
+  const maxPages = Math.max(1, Number(options.maxPages || MAX_PAGINATION_PAGES));
+  const order = options.order || "";
+  const optional = Boolean(options.optional);
+
+  const separator = endpointUrl.includes("?") ? "&" : "?";
+  const orderedUrl = order
+    ? `${endpointUrl}${separator}order=${encodeURIComponent(order)}`
+    : endpointUrl;
+
+  const allRows = [];
+  for (let page = 0; page < maxPages; page++) {
+    const start = page * pageSize;
+    const end = start + pageSize - 1;
+    let resp;
+    try {
+      resp = await fetch(orderedUrl, {
+        headers: {
+          ...headers,
+          "Range-Unit": "items",
+          Range: `${start}-${end}`
+        }
+      });
+    } catch (err) {
+      if (optional) return allRows;
+      throw err;
+    }
+
+    // HTTP 416 means the previous page ended cleanly on an exact multiple of pageSize
+    if (resp.status === 416) {
+      break;
+    }
+    if (!resp.ok) {
+      if (optional) return allRows;
+      const err = new Error(`Supabase fetch failed (HTTP ${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+
+    const batch = await resp.json();
+    if (!Array.isArray(batch) || batch.length === 0) {
+      break;
+    }
+    allRows.push(...batch);
+    if (batch.length < pageSize) {
+      break;
+    }
+  }
+  return allRows;
 }
 
 export function slugify(text) {
@@ -310,39 +377,58 @@ function saveLocalStore(items) {
   localStorage.setItem(STORAGE_KEYS.LOCAL_DATA, JSON.stringify(items));
 }
 
-export async function fetchAllRestrooms() {
+export async function fetchAllRestrooms(options = {}) {
   if (!isSupabaseConnected()) {
     return { mode: "DEMO", items: loadLocalStore() };
   }
 
   const { url, pubKey } = getSupabaseConfig();
   const headers = buildHeaders(pubKey, false);
+  const pageSize = options.pageSize || DEFAULT_PAGE_SIZE;
 
   const extendedSelect = encodeURIComponent(
     "id,venue_id,location_detail,gender_access,bidet_status,water_pressure,has_tissue,has_soap," +
     "is_paid,fee_php,last_reported_at,building_wing,floor_level,landmark_hint,has_working_lock," +
-    "has_aircon,is_pwd_accessible,verification_status,last_verified_at," +
+    "has_aircon,is_pwd_accessible,verification_status,last_verified_at,created_at," +
     "venues!inner(id,name,category,branch,city,province_or_region,address,latitude,longitude)"
   );
-  let resp = await fetch(`${url}/rest/v1/restrooms?select=${extendedSelect}&limit=1000`, { headers });
-  if (!resp.ok) {
+  let rows;
+  try {
+    rows = await fetchAllPaginated(
+      `${url}/rest/v1/restrooms?select=${extendedSelect}`,
+      headers,
+      { pageSize, order: "created_at.desc,id.desc", optional: false }
+    );
+  } catch (err) {
     const coreSelect = encodeURIComponent(
       "id,venue_id,location_detail,gender_access,bidet_status,water_pressure,has_tissue,has_soap," +
-      "is_paid,fee_php,last_reported_at," +
+      "is_paid,fee_php,last_reported_at,created_at," +
       "venues!inner(id,name,category,branch,city,province_or_region,address,latitude,longitude)"
     );
-    resp = await fetch(`${url}/rest/v1/restrooms?select=${coreSelect}&limit=1000`, { headers });
+    rows = await fetchAllPaginated(
+      `${url}/rest/v1/restrooms?select=${coreSelect}`,
+      headers,
+      { pageSize, order: "created_at.desc,id.desc", optional: false }
+    );
   }
-  if (!resp.ok) {
-    throw new Error(`Supabase fetch failed (HTTP ${resp.status})`);
-  }
-  const rows = await resp.json();
 
-  // Pull optional secondary tables (reviews, status_reports, source_posts) gracefully
+  // Pull optional secondary tables with full pagination & deterministic newest-first ordering
   const [reviewsRows, flagsRows, sourceRows] = await Promise.all([
-    safeGetJson(`${url}/rest/v1/reviews?select=*&limit=1000`, headers),
-    safeGetJson(`${url}/rest/v1/status_reports?select=*&limit=1000`, headers),
-    safeGetJson(`${url}/rest/v1/source_posts?select=*&limit=1000`, headers)
+    fetchAllPaginated(`${url}/rest/v1/reviews?select=*`, headers, {
+      pageSize,
+      order: "created_at.desc,id.desc",
+      optional: true
+    }),
+    fetchAllPaginated(`${url}/rest/v1/status_reports?select=*`, headers, {
+      pageSize,
+      order: "created_at.desc,id.desc",
+      optional: true
+    }),
+    fetchAllPaginated(`${url}/rest/v1/source_posts?select=*`, headers, {
+      pageSize,
+      order: "ingested_at.desc,id.desc",
+      optional: true
+    })
   ]);
 
   const reviewsByRestroom = groupBy(reviewsRows, "restroom_id");
@@ -376,6 +462,7 @@ export async function fetchAllRestrooms() {
       fee_php: Number(r.fee_php || 0),
       verification_status: r.verification_status || "VERIFIED",
       last_verified_at: r.last_verified_at || r.last_reported_at || null,
+      created_at: r.created_at || null,
       reviews: reviewsByRestroom[r.id] || [],
       flags: flagsByRestroom[r.id] || [],
       source_posts: sourcesByRestroom[r.id] || []
@@ -384,17 +471,6 @@ export async function fetchAllRestrooms() {
 
   saveLocalStore(mapped);
   return { mode: "SUPABASE", items: mapped };
-}
-
-async function safeGetJson(url, headers) {
-  try {
-    const r = await fetch(url, { headers });
-    if (!r.ok) return [];
-    const data = await r.json();
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
 }
 
 function groupBy(list, key) {
@@ -408,21 +484,35 @@ function groupBy(list, key) {
   return out;
 }
 
-async function readSupabaseError(resp, prefix) {
-  let detail = "";
+async function readSupabaseErrorPayload(resp) {
   try {
-    const data = await resp.json();
-    detail = data?.message || data?.details || data?.error || "";
+    return await resp.json();
   } catch {
-    // ignore non-JSON body
+    return null;
   }
+}
+
+async function readSupabaseError(resp, prefix) {
+  const data = await readSupabaseErrorPayload(resp);
+  const detail = data?.message || data?.details || data?.error || "";
   return detail ? `${prefix}: ${detail}` : `${prefix} (HTTP ${resp.status})`;
+}
+
+async function lookupVenueByCanonicalKey(url, canonicalKey, headers) {
+  const resp = await fetch(
+    `${url}/rest/v1/venues?select=id,canonical_key,name,city&canonical_key=eq.${encodeURIComponent(canonicalKey)}&limit=1`,
+    { headers }
+  );
+  if (!resp.ok) return null;
+  const rows = await resp.json();
+  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
 export async function createRestroomEntry(payload) {
   const venueName = (payload.venue_name || "").trim();
   const floorLevel = (payload.floor_level || "").trim();
   const landmarkHint = (payload.landmark_hint || "").trim();
+  const buildingWing = (payload.building_wing || "").trim();
   const feePhp = Math.round(Number(payload.fee_php || 0) * 100) / 100;
 
   if (!venueName) throw new Error("Venue name is required.");
@@ -432,27 +522,49 @@ export async function createRestroomEntry(payload) {
     throw new Error("Entry fee must be between ₱0 and ₱9,999.99.");
   }
 
-  const locationDetail = [payload.building_wing?.trim(), floorLevel]
+  const locationDetail = [buildingWing, floorLevel]
     .filter(Boolean)
     .join(" ")
     .concat(landmarkHint ? ` - ${landmarkHint}` : "")
     .trim() || "General CR";
 
+  const cleanCity = (payload.city || "").trim();
+  const cloudCity = !cleanCity || cleanCity.toLowerCase() === "unspecified" ? null : cleanCity;
+  const canonicalKey = slugify(`${venueName} ${cloudCity || ""}`);
+  const supabaseGender = mapUiGenderToSupabase(payload.gender_access);
+
   if (!isSupabaseConnected()) {
     const all = loadLocalStore();
+    const dup = all.find((existing) => {
+      const exCity = (existing.city || "").trim();
+      const exCloudCity = !exCity || exCity.toLowerCase() === "unspecified" ? null : exCity;
+      const exKey = slugify(`${existing.venue_name || ""} ${exCloudCity || ""}`);
+      const exLoc = (existing.location_detail || "").trim().toLowerCase();
+      const exGender = mapUiGenderToSupabase(existing.gender_access);
+      return exKey === canonicalKey
+        && exLoc === locationDetail.toLowerCase()
+        && exGender === supabaseGender;
+    });
+    if (dup) {
+      throw new Error(
+        `Duplicate restroom: "${venueName}" already has an entry at "${locationDetail}". ` +
+        `Specify a different wing, floor, or landmark, or add a review/flag on the existing restroom instead.`
+      );
+    }
+
     const created = {
       id: `local-${Date.now()}`,
       venue_id: `v-${Date.now()}`,
-      venue_name: payload.venue_name,
+      venue_name: venueName,
       venue_category: payload.venue_category,
-      city: payload.city,
+      city: cleanCity || "Unspecified",
       province: payload.province,
       address: payload.address || "",
       latitude: payload.latitude ?? null,
       longitude: payload.longitude ?? null,
-      building_wing: payload.building_wing || "",
-      floor_level: payload.floor_level,
-      landmark_hint: payload.landmark_hint,
+      building_wing: buildingWing,
+      floor_level: floorLevel,
+      landmark_hint: landmarkHint,
       location_detail: locationDetail,
       gender_access: payload.gender_access,
       bidet_status: payload.bidet_status,
@@ -462,8 +574,8 @@ export async function createRestroomEntry(payload) {
       has_working_lock: payload.has_working_lock,
       has_aircon: payload.has_aircon,
       is_pwd_accessible: payload.is_pwd_accessible,
-      fee_php: Number(payload.fee_php || 0),
-      verification_status: "VERIFIED",
+      fee_php: feePhp,
+      verification_status: "PENDING",
       last_verified_at: new Date().toISOString(),
       reviews: [],
       flags: [],
@@ -474,35 +586,50 @@ export async function createRestroomEntry(payload) {
     return created;
   }
 
+  const session = await requireCloudAuthSession("submit a new restroom");
   const { url, pubKey } = getSupabaseConfig();
-  const headers = buildHeaders(pubKey, true);
+  const readHeaders = buildHeaders(pubKey, false, session.accessToken);
+  const insertHeaders = buildHeaders(pubKey, "insert", session.accessToken);
 
-  const cleanCity = (payload.city || "").trim();
-  const cloudCity = !cleanCity || cleanCity.toLowerCase() === "unspecified" ? null : cleanCity;
-  const venueBody = [{
-    canonical_key: slugify(`${payload.venue_name} ${cloudCity || ""}`),
-    name: payload.venue_name,
-    category: payload.venue_category === "EXPRESSWAY" ? "GAS_STATION" : payload.venue_category,
-    city: cloudCity,
-    province_or_region: payload.province,
-    address: payload.address || null,
-    latitude: payload.latitude ?? null,
-    longitude: payload.longitude ?? null
-  }];
-  const vResp = await fetch(`${url}/rest/v1/venues?on_conflict=canonical_key`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(venueBody)
-  });
-  if (!vResp.ok) throw new Error(await readSupabaseError(vResp, "Failed saving venue"));
-  const [savedVenue] = await vResp.json();
+  // 1. Reuse existing venue if canonical_key already exists — NEVER overwrite verified venue data
+  let savedVenue = await lookupVenueByCanonicalKey(url, canonicalKey, readHeaders);
+  if (!savedVenue) {
+    const venueBody = [{
+      canonical_key: canonicalKey,
+      name: venueName,
+      category: payload.venue_category === "EXPRESSWAY" ? "GAS_STATION" : payload.venue_category,
+      city: cloudCity,
+      province_or_region: payload.province,
+      address: payload.address || null,
+      latitude: payload.latitude ?? null,
+      longitude: payload.longitude ?? null,
+      auth_user_id: session.userId
+    }];
+    const vResp = await fetch(`${url}/rest/v1/venues`, {
+      method: "POST",
+      headers: insertHeaders,
+      body: JSON.stringify(venueBody)
+    });
+    if (vResp.status === 409) {
+      // Concurrent insert won the race — reuse the existing venue without overwriting it
+      savedVenue = await lookupVenueByCanonicalKey(url, canonicalKey, readHeaders);
+      if (!savedVenue) {
+        throw new Error(`Venue "${venueName}" already exists and could not be resolved.`);
+      }
+    } else if (!vResp.ok) {
+      throw new Error(await readSupabaseError(vResp, "Failed saving venue"));
+    } else {
+      const insertedVenues = await vResp.json();
+      savedVenue = Array.isArray(insertedVenues) ? insertedVenues[0] : insertedVenues;
+    }
+  }
 
+  // 2. Strict INSERT on restrooms (no merge-duplicates) so verified restrooms can NEVER be overwritten
   const nowIso = new Date().toISOString();
-  const activeMember = getActiveMember();
   const restroomBody = [{
     venue_id: savedVenue.id,
     location_detail: locationDetail,
-    gender_access: mapUiGenderToSupabase(payload.gender_access),
+    gender_access: supabaseGender,
     bidet_status: mapUiBidetToSupabase(payload.bidet_status),
     water_pressure: payload.bidet_status === "WEAK_PRESSURE" ? "WEAK" : "UNKNOWN",
     has_tissue: payload.has_tissue,
@@ -510,24 +637,35 @@ export async function createRestroomEntry(payload) {
     is_paid: feePhp > 0,
     fee_php: feePhp,
     last_reported_at: nowIso,
-    building_wing: payload.building_wing || null,
+    building_wing: buildingWing || null,
     floor_level: floorLevel,
     landmark_hint: landmarkHint,
     has_working_lock: payload.has_working_lock,
     has_aircon: payload.has_aircon,
     is_pwd_accessible: payload.is_pwd_accessible,
-    verification_status: "VERIFIED",
-    last_verified_at: nowIso,
-    ...(activeMember?.userId ? { auth_user_id: activeMember.userId } : {})
+    verification_status: "PENDING",
+    last_verified_at: null,
+    auth_user_id: session.userId
   }];
-  const rResp = await fetch(`${url}/rest/v1/restrooms?on_conflict=venue_id,location_detail,gender_access`, {
+  const rResp = await fetch(`${url}/rest/v1/restrooms`, {
     method: "POST",
-    headers,
+    headers: insertHeaders,
     body: JSON.stringify(restroomBody)
   });
-  if (!rResp.ok) throw new Error(await readSupabaseError(rResp, "Failed saving restroom"));
-  const [savedRestroom] = await rResp.json();
-  return savedRestroom;
+  if (!rResp.ok) {
+    const errBody = await readSupabaseErrorPayload(rResp);
+    const isDuplicate = rResp.status === 409 || errBody?.code === "23505";
+    if (isDuplicate) {
+      throw new Error(
+        `Duplicate restroom: "${venueName}" already has an entry at "${locationDetail}". ` +
+        `To protect verified data, specify a different wing/floor/landmark or submit a review/flag on the existing entry.`
+      );
+    }
+    const detail = errBody?.message || errBody?.details || errBody?.error || "";
+    throw new Error(detail ? `Failed saving restroom: ${detail}` : `Failed saving restroom (HTTP ${rResp.status})`);
+  }
+  const insertedRestrooms = await rResp.json();
+  return Array.isArray(insertedRestrooms) ? insertedRestrooms[0] : insertedRestrooms;
 }
 
 export async function submitReviewEntry(restroom, review, member) {
@@ -552,30 +690,41 @@ export async function submitReviewEntry(restroom, review, member) {
     return;
   }
 
+  const session = await requireCloudAuthSession("submit a review");
   const { url, pubKey } = getSupabaseConfig();
-  const headers = buildHeaders(pubKey, true);
+  const headers = buildHeaders(pubKey, "insert", session.accessToken);
   const reviewKey = await sha256Hex(`${restroom.id}|${newReview.reviewer_name}|${newReview.visited_date}|${newReview.field_notes}`);
-  const resp = await fetch(`${url}/rest/v1/reviews?on_conflict=review_key`, {
+  const resp = await fetch(`${url}/rest/v1/reviews`, {
     method: "POST",
     headers,
     body: JSON.stringify([{
       ...newReview,
       restroom_id: restroom.id,
       review_key: reviewKey,
-      ...(member?.userId ? { auth_user_id: member.userId } : {})
+      auth_user_id: session.userId
     }])
   });
-  if (!resp.ok) throw new Error(await readSupabaseError(resp, "Failed saving review"));
+  if (!resp.ok) {
+    const errBody = await readSupabaseErrorPayload(resp);
+    if (resp.status === 409 || errBody?.code === "23505") {
+      throw new Error("You already submitted this exact review today.");
+    }
+    const detail = errBody?.message || errBody?.details || errBody?.error || "";
+    throw new Error(detail ? `Failed saving review: ${detail}` : `Failed saving review (HTTP ${resp.status})`);
+  }
 }
 
 export async function deleteReviewEntry(reviewId) {
   if (!reviewId || !isSupabaseConnected()) return;
-  await refreshCloudSessionIfNeeded();
+  const session = await requireCloudAuthSession("delete your review");
   const { url, pubKey } = getSupabaseConfig();
-  const resp = await fetch(`${url}/rest/v1/reviews?id=eq.${encodeURIComponent(reviewId)}`, {
-    method: "DELETE",
-    headers: buildHeaders(pubKey, false)
-  });
+  const resp = await fetch(
+    `${url}/rest/v1/reviews?id=eq.${encodeURIComponent(reviewId)}&auth_user_id=eq.${encodeURIComponent(session.userId)}`,
+    {
+      method: "DELETE",
+      headers: buildHeaders(pubKey, false, session.accessToken)
+    }
+  );
   if (!resp.ok) throw new Error(await readSupabaseError(resp, "Could not delete review"));
 }
 
@@ -591,14 +740,15 @@ export async function confirmStillWorkingEntry(restroom) {
     }
     return;
   }
+  const session = await requireCloudAuthSession("confirm this restroom is still working");
   const { url, pubKey } = getSupabaseConfig();
-  const headers = buildHeaders(pubKey, false);
-  const resp = await fetch(`${url}/rest/v1/restrooms?id=eq.${encodeURIComponent(restroom.id)}`, {
-    method: "PATCH",
+  const headers = buildHeaders(pubKey, false, session.accessToken);
+  const resp = await fetch(`${url}/rest/v1/rpc/confirm_restroom_working`, {
+    method: "POST",
     headers,
-    body: JSON.stringify({ verification_status: "VERIFIED", last_verified_at: nowIso, last_reported_at: nowIso })
+    body: JSON.stringify({ p_restroom_id: restroom.id })
   });
-  if (!resp.ok) throw new Error(`Check-in failed (HTTP ${resp.status})`);
+  if (!resp.ok) throw new Error(await readSupabaseError(resp, "Check-in failed"));
 }
 
 export async function flagIssueEntry(restroom, issueType, details, member) {
@@ -621,10 +771,11 @@ export async function flagIssueEntry(restroom, issueType, details, member) {
     return;
   }
 
+  const session = await requireCloudAuthSession("flag an issue");
   const { url, pubKey } = getSupabaseConfig();
-  const headers = buildHeaders(pubKey, true);
+  const headers = buildHeaders(pubKey, "insert", session.accessToken);
   const reportKey = await sha256Hex(`${restroom.id}|${flag.reporter_name}|${flag.issue_type}|${flag.details}`);
-  const resp = await fetch(`${url}/rest/v1/status_reports?on_conflict=report_key`, {
+  const resp = await fetch(`${url}/rest/v1/status_reports`, {
     method: "POST",
     headers,
     body: JSON.stringify([{
@@ -635,20 +786,30 @@ export async function flagIssueEntry(restroom, issueType, details, member) {
       issue_type: flag.issue_type,
       details: flag.details,
       status: "OPEN",
-      ...(member?.userId ? { auth_user_id: member.userId } : {})
+      auth_user_id: session.userId
     }])
   });
-  if (!resp.ok) throw new Error(await readSupabaseError(resp, "Flag failed"));
+  if (!resp.ok) {
+    const errBody = await readSupabaseErrorPayload(resp);
+    if (resp.status === 409 || errBody?.code === "23505") {
+      throw new Error("You already submitted this exact status report.");
+    }
+    const detail = errBody?.message || errBody?.details || errBody?.error || "";
+    throw new Error(detail ? `Flag failed: ${detail}` : `Flag failed (HTTP ${resp.status})`);
+  }
 }
 
 export async function deleteFlagEntry(flagId) {
   if (!flagId || !isSupabaseConnected()) return;
-  await refreshCloudSessionIfNeeded();
+  const session = await requireCloudAuthSession("delete your flag");
   const { url, pubKey } = getSupabaseConfig();
-  const resp = await fetch(`${url}/rest/v1/status_reports?id=eq.${encodeURIComponent(flagId)}`, {
-    method: "DELETE",
-    headers: buildHeaders(pubKey, false)
-  });
+  const resp = await fetch(
+    `${url}/rest/v1/status_reports?id=eq.${encodeURIComponent(flagId)}&auth_user_id=eq.${encodeURIComponent(session.userId)}`,
+    {
+      method: "DELETE",
+      headers: buildHeaders(pubKey, false, session.accessToken)
+    }
+  );
   if (!resp.ok) throw new Error(await readSupabaseError(resp, "Could not delete flag"));
 }
 
@@ -919,13 +1080,16 @@ export async function consumeAuthCallbackFromUrl() {
 export async function syncCloudFavorites(username) {
   if (!username || !isSupabaseConnected()) return getFavorites(username);
   try {
+    const session = await refreshCloudSessionIfNeeded();
+    if (!session || session.authProvider !== "supabase" || !session.accessToken || !session.userId) {
+      return getFavorites(username);
+    }
     const { url, pubKey } = getSupabaseConfig();
-    const resp = await fetch(
-      `${url}/rest/v1/user_favorites?select=restroom_id&username=eq.${encodeURIComponent(username)}&limit=200`,
-      { headers: buildHeaders(pubKey, false) }
+    const rows = await fetchAllPaginated(
+      `${url}/rest/v1/user_favorites?select=restroom_id&auth_user_id=eq.${encodeURIComponent(session.userId)}`,
+      buildHeaders(pubKey, false, session.accessToken),
+      { pageSize: DEFAULT_PAGE_SIZE, order: "created_at.desc,restroom_id.desc", optional: true }
     );
-    if (!resp.ok) return getFavorites(username);
-    const rows = await resp.json();
     const raw = localStorage.getItem(STORAGE_KEYS.FAVORITES);
     const map = raw ? JSON.parse(raw) : {};
     const merged = new Set([...(map[username] || []), ...rows.map((r) => r.restroom_id).filter(Boolean)]);
@@ -960,22 +1124,25 @@ export async function toggleFavoriteEntry(username, restroomId) {
 
   if (isSupabaseConnected() && !String(restroomId).startsWith("demo-") && !String(restroomId).startsWith("local-")) {
     try {
+      const session = await refreshCloudSessionIfNeeded();
+      if (!session || session.authProvider !== "supabase" || !session.accessToken || !session.userId) {
+        return added;
+      }
       const { url, pubKey } = getSupabaseConfig();
       if (added) {
-        const active = getActiveMember();
         await fetch(`${url}/rest/v1/user_favorites?on_conflict=username,restroom_id`, {
           method: "POST",
-          headers: buildHeaders(pubKey, true),
+          headers: buildHeaders(pubKey, "ignore", session.accessToken),
           body: JSON.stringify([{
             username,
             restroom_id: restroomId,
-            ...(active?.userId ? { auth_user_id: active.userId } : {})
+            auth_user_id: session.userId
           }])
         });
       } else {
         await fetch(
-          `${url}/rest/v1/user_favorites?username=eq.${encodeURIComponent(username)}&restroom_id=eq.${encodeURIComponent(restroomId)}`,
-          { method: "DELETE", headers: buildHeaders(pubKey, false) }
+          `${url}/rest/v1/user_favorites?auth_user_id=eq.${encodeURIComponent(session.userId)}&restroom_id=eq.${encodeURIComponent(restroomId)}`,
+          { method: "DELETE", headers: buildHeaders(pubKey, false, session.accessToken) }
         );
       }
     } catch {

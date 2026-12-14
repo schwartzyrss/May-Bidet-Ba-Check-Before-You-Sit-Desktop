@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 from pipeline.seed_supabase import build_supabase_headers
 
 
-def query_restrooms_with_bidet(city: str | None = None, limit: int = 20) -> list[dict]:
+def query_restrooms_with_bidet(city: str | None = None, page_size: int = 1000) -> list[dict]:
     load_dotenv(override=False)
     url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
     pub_key = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
@@ -26,18 +26,35 @@ def query_restrooms_with_bidet(city: str | None = None, limit: int = 20) -> list
     if pub_key.startswith("sb_secret_"):
         raise RuntimeError("SECRET HYGIENE ERROR: Client code must ONLY use SUPABASE_PUBLISHABLE_KEY.")
 
-    headers = build_supabase_headers(pub_key, upsert=False)
+    base_headers = build_supabase_headers(pub_key, upsert=False)
     params = {
-        "select": "id,location_detail,gender_access,bidet_status,water_pressure,last_reported_at,venues!inner(name,branch,city,category)",
+        "select": "id,location_detail,gender_access,bidet_status,water_pressure,last_reported_at,created_at,venues!inner(name,branch,city,category)",
         "bidet_status": "eq.YES",
-        "limit": str(limit),
+        "order": "created_at.desc,id.desc",
     }
     if city:
         params["venues.city"] = f"ilike.*{city}*"
 
-    resp = requests.get(f"{url}/rest/v1/restrooms", headers=headers, params=params, timeout=20)
-    resp.raise_for_status()
-    return resp.json()
+    all_rows: list[dict] = []
+    offset = 0
+    for _ in range(100):
+        headers = {
+            **base_headers,
+            "Range-Unit": "items",
+            "Range": f"{offset}-{offset + page_size - 1}",
+        }
+        resp = requests.get(f"{url}/rest/v1/restrooms", headers=headers, params=params, timeout=20)
+        if resp.status_code == 416:
+            break
+        resp.raise_for_status()
+        batch = resp.json()
+        if not batch:
+            break
+        all_rows.extend(batch)
+        if len(batch) < page_size:
+            break
+        offset += page_size
+    return all_rows
 
 
 if __name__ == "__main__":

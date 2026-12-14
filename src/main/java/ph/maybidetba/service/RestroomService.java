@@ -132,7 +132,7 @@ public class RestroomService {
         logAudit(actor, "CONFIRM_WORKING", "restrooms", restroomId,
                 "Quick check-in confirmed restroom #" + restroomId + " is still working.");
         if (supabaseSyncService != null) {
-            supabaseSyncService.autoSaveRestroomAsync(restroomId);
+            supabaseSyncService.autoConfirmStillWorkingAsync(restroomId);
         }
         return restroomDao.findById(restroomId).orElse(existing);
     }

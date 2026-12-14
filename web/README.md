@@ -2,7 +2,7 @@
 
 Installable cross-device web app (Android, iOS, and Desktop browsers) sharing the same Supabase PostgreSQL database ([`SCHEMA.md`](../SCHEMA.md)), teal/slate brand identity, and zero-friction Guest/Member workflow as the JavaFX Desktop app.
 
-> **Live URL (GitHub Pages · `sw.js v11`):** https://schwartzyrss.github.io/May-Bidet-Ba-Check-Before-You-Sit-Desktop/
+> **Live URL (GitHub Pages · `sw.js v12`):** https://schwartzyrss.github.io/May-Bidet-Ba-Check-Before-You-Sit-Desktop/
 
 ## Features
 - **Opens straight into Emergency Finder as Guest:** Search across venue name, city, province, street/barangay address, and landmark hints — no login required.
@@ -14,14 +14,14 @@ Installable cross-device web app (Android, iOS, and Desktop browsers) sharing th
   - Scannable perk chips (`+ Add CRs`, `★ Rate Bidet Pressure`, `♥ Save Favorites`), smooth sliding `Sign In` / `Create Account` segmented control, passwordless **Continue with Magic Link** (`/auth/v1/otp`), single Password input with `44px` visibility toggle + live 4-bar strength meter (no Confirm Password), `48px` touch targets, `16px` anti-zoom iOS inputs, and live inline validation.
   - Opens as a contextual **slide-up bottom sheet** on mobile when a guest taps `☆` Save or `Add CR`, preserving search & scroll state.
 - **Unified Supabase Auth & Ownership Controls:** Email accounts roam across Desktop & Mobile PWA with automatic JWT refresh, cloud `★ Favorites` sync, `auth_user_id` attribution, and inline **Delete** on a member's own cloud reviews & flags (enforced by PostgreSQL RLS).
-- **Mobile-First Conveniences:** **GPS "Near Me"** Haversine distance sorting across 170+ geocoded Philippine venues, one-tap **Google Maps Directions**, native **Share**, offline **Export PDF Guide** (zero-dependency printable landscape A4 PDF 1.4), and offline Service Worker caching (`sw.js`, `maybidetba-pwa-v11`, up to `1,000` rows per query).
+- **Mobile-First Conveniences:** **GPS "Near Me"** Haversine distance sorting across 170+ geocoded Philippine venues, one-tap **Google Maps Directions**, native **Share**, offline **Export PDF Guide** (zero-dependency printable landscape A4 PDF 1.4), full PostgREST Range pagination (no 1,000-row cutoff), and offline Service Worker caching (`sw.js`, `maybidetba-pwa-v12`).
 
 ## Run Locally & Test
 ```powershell
 # Serve locally (open http://localhost:8080 on PC or http://<lan-ip>:8080 on phone)
 python -m http.server 8080 -d web
 
-# Run automated Node.js PWA unit tests (6 tests)
+# Run automated Node.js PWA unit tests (8 tests)
 node --test web/tests/pwa.test.mjs
 ```
 
